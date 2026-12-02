@@ -1,6 +1,6 @@
 // Keeps the game openable offline once it has been loaded.
 // The page itself is fetched fresh when online; engine and model files come from the cache.
-const CACHE = 'mugwagum-20261202204216';
+const CACHE = 'mugwagum-20261202210751';
 const CORE = ['./', './index.html', './hunt/', './lib/three.min.js', './lib/GLTFLoader.js', './lib/SkeletonUtils.js', './lib/BufferGeometryUtils.js',
   './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 
