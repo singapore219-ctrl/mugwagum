@@ -116,7 +116,7 @@ input{font-family:inherit;font-size:16px;color:var(--text);background:rgba(0,0,0
 한 사람이 방을 만들고, 친구가 자기 폰에서 4자리 코드를 넣어요</div>
     <input id="nNick" maxlength="10" placeholder="닉네임 (안 써도 돼요)" autocomplete="off">
     <button class="big" id="nHost">방 만들기</button>
-    <div class="code" id="nCodeBox" hidden>방 코드<b id="nCode">----</b></div>
+    <div class="code" id="nCodeBox" hidden>방 코드<b id="nCode">----</b><button class="big ghost" id="nInvite" style="margin:8px 0 0">📨 문자로 초대 보내기</button></div>
     <div class="row2" style="align-items:center"><input id="nJoin" inputmode="numeric" maxlength="4" placeholder="받은 코드 4자리" autocomplete="off" style="flex:1"><button class="big ghost" id="nGo" style="flex:.5;margin:4px 0 8px">참가</button></div>
     <div class="sub" id="nStat"></div>
     <a class="lnk" id="nBack" href="#">‹ 돌아가기</a>
@@ -1010,6 +1010,17 @@ function netLost(msg) {
 }
 $('nOpen').addEventListener('click', () => { audio(); $('lobby').hidden = true; $('net').hidden = false; $('nCodeBox').hidden = true; netStatus(READY ? '' : '그림을 불러오는 중이에요…'); try { $('nNick').value = localStorage.getItem(NICK_KEY) || ''; } catch (e) {} });
 $('nHost').addEventListener('click', () => { if (READY) netBegin(true); });
+// invite: a link that opens this page with the code filled in, so a friend needs nothing installed
+function inviteLink() { return location.origin + location.pathname + '?room=' + $('nCode').textContent; }
+$('nInvite').addEventListener('click', () => {
+  const url = inviteLink(), text = `무과금 포격전 1:1 대결하자! 방 코드 ${$('nCode').textContent} · 아래 링크를 누르면 바로 들어와요 (설치 필요 없음)`;
+  if (navigator.share) { navigator.share({ title: '무과금 포격전', text, url }).catch(() => {}); return; }
+  const sep = /iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?';
+  location.href = 'sms:' + sep + 'body=' + encodeURIComponent(text + '\n' + url);
+});
+// opened from an invite link: go straight to the friend screen and join once the game has loaded
+const ROOM = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, 4);
+if (ROOM.length === 4) { history.replaceState(null, '', location.pathname); $('lobby').hidden = true; $('net').hidden = false; $('nJoin').value = ROOM; netStatus('초대받은 방에 들어갈 준비 중…'); try { $('nNick').value = localStorage.getItem(NICK_KEY) || ''; } catch (e) {} }
 $('nGo').addEventListener('click', () => { if (READY) netBegin(false); });
 $('nJoin').addEventListener('keydown', e => { if (e.key === 'Enter' && READY) netBegin(false); });
 $('nBack').addEventListener('click', e => { e.preventDefault(); netClose(); $('net').hidden = true; $('lobby').hidden = false; renderLobby(); });
@@ -1056,7 +1067,7 @@ function frame(now) {
   MGFX.render();
 }
 lobbyScene(); renderLobby(); requestAnimationFrame(frame);
-loadAssets().then(() => { READY = true; $('lb').hidden = true; ACTORS = [makeActor(0), makeActor(1)]; renderLobby(); })
+loadAssets().then(() => { READY = true; $('lb').hidden = true; ACTORS = [makeActor(0), makeActor(1)]; renderLobby(); if (ROOM.length === 4 && !NET) netBegin(false); })
   .catch(e => { console.error(e); $('go').textContent = '불러오기 실패 — 새로고침해 주세요'; });
 window.__B = { get S() { return S; }, get NET() { return NET; }, get ME() { return ME; }, netBegin, BC, SAVE: () => SAVE, startBattle, setS: v => { SAVE = v; save(); renderLobby(); }, aim: (a, v) => { AIM = { a, v, t: (v - 6) / 13.5, len: 99 }; }, fire: (a, v) => { AIM = { a, v, t: (v - 6) / 13.5, len: 99 }; drag = { id: -1 }; release({ pointerId: -1 }); } };
 </script>
