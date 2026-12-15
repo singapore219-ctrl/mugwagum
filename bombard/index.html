@@ -71,6 +71,8 @@ h1{margin:0;font-family:var(--serif);font-size:34px;font-weight:800;text-align:c
 .loadbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c07a20,#ffd98a);transition:width .2s}
 .row2{display:flex;gap:8px}.row2 .big{flex:1}
 .ghost{background:rgba(255,255,255,.08);color:var(--text);box-shadow:none;border:1px solid rgba(255,255,255,.2)}
+input{font-family:inherit;font-size:16px;color:var(--text);background:rgba(0,0,0,.45);border:1.5px solid rgba(255,220,160,.3);border-radius:12px;padding:11px 12px;width:100%;-webkit-user-select:text;user-select:text;margin:4px 0 8px}
+.code{text-align:center;font-weight:800;color:var(--dim);margin:2px 0 10px}.code b{display:block;font-family:var(--serif);font-size:44px;letter-spacing:10px;color:#ffe2a8}
 #rotate{display:none;position:fixed;inset:0;z-index:30;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,8,14,.97);text-align:center;padding:20px}
 #rotate .ic{font-size:44px;animation:rot 1.6s ease-in-out infinite}
 @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
@@ -80,7 +82,7 @@ h1{margin:0;font-family:var(--serif);font-size:34px;font-weight:800;text-align:c
 <body>
 <div id="view"><canvas id="gl"></canvas></div>
 <div id="hud" hidden>
-  <div class="hp" id="hpL"><div class="nm"><span>내 성</span><span id="hpLn"></span></div><div class="bar"><i></i></div></div>
+  <div class="hp" id="hpL"><div class="nm"><span id="meName">내 성</span><span id="hpLn"></span></div><div class="bar"><i></i></div></div>
   <div id="clock">1턴</div>
   <div class="hp" id="hpR"><div class="nm"><span id="foeName">적 성</span><span id="hpRn"></span></div><div class="bar"><i></i></div></div>
 </div>
@@ -98,12 +100,26 @@ h1{margin:0;font-family:var(--serif);font-size:34px;font-weight:800;text-align:c
 하늘의 ×10 · ×20 관문을 지나면 포탄이 불어나 적 성에 쏟아진다 — 보석을 먼저 깨는 쪽이 승리</div>
     <div class="stat"><span class="pill" id="lStage">제 1전</span><span class="pill" id="lGold" style="color:var(--gold)">💰 0</span></div>
     <div class="loadbar" id="lb"><i></i></div>
-    <button class="big" id="go" disabled>불러오는 중…</button>
+    <div class="row2"><button class="big" id="go" disabled>불러오는 중…</button><button class="big ghost" id="nOpen" style="flex:.7">👥 친구와 대전</button></div>
     <div class="sec"><span>대포 강화</span><small>금화로 강화, 영구 유지</small></div>
     <div class="units" id="ups" style="grid-template-columns:repeat(2,1fr)"></div>
     <div class="sec" style="margin-top:10px"><span>무기</span><small>싸움 중 아래 단추로 골라요</small></div>
     <div class="units" id="arms" style="grid-template-columns:repeat(4,1fr)"></div>
     <a class="lnk" href="../">‹ 게임방으로</a>
+  </div>
+</div>
+
+<div class="scr" id="net" hidden>
+  <div class="box" style="max-width:420px">
+    <h1 style="font-size:28px">친구와 대전</h1>
+    <div class="sub">강화 없이 같은 대포·같은 무기로 1:1 승부
+한 사람이 방을 만들고, 친구가 자기 폰에서 4자리 코드를 넣어요</div>
+    <input id="nNick" maxlength="10" placeholder="닉네임 (안 써도 돼요)" autocomplete="off">
+    <button class="big" id="nHost">방 만들기</button>
+    <div class="code" id="nCodeBox" hidden>방 코드<b id="nCode">----</b></div>
+    <div class="row2" style="align-items:center"><input id="nJoin" inputmode="numeric" maxlength="4" placeholder="받은 코드 4자리" autocomplete="off" style="flex:1"><button class="big ghost" id="nGo" style="flex:.5;margin:4px 0 8px">참가</button></div>
+    <div class="sub" id="nStat"></div>
+    <a class="lnk" id="nBack" href="#">‹ 돌아가기</a>
   </div>
 </div>
 
@@ -172,13 +188,13 @@ function create(o) {
   // o: { up: {barrel, powder, wall}, foe: {shots, dm, wall, thick, skill}, stage, seed, aiL, skillL, cap }
   const S = { t: 0, turn: 0, round: 1, phase: 'aim', wait: 0, aiT: 1.4, proj: [], ev: [], vol: null, cap: o.cap || 300, stage: o.stage || 1,
     r: rng(o.seed || 1), gates: makeGates(o.stage || 1), side: [] };
-  const up = o.up || {}, F = o.foe || {};
+  const net = !!o.net, up = net ? {} : o.up || {}, F = net ? {} : o.foe || {};   // online: both lords on the same plain footing
   for (const s of [0, 1]) {
     const lay = layout(s ? (F.thick || 2) : 2), mult = 1 + .1 * (s ? (F.wall || 0) : (up.wall || 0));
     const hp = lay.map(col => col.map(t => t ? HP[t] * mult : 0));
     S.side.push({ g: lay, orig: lay.map(c => c.slice()), hp, hpMax: hp.map(c => c.slice()), cd: {}, gem0: 0,
       barrel: s ? (F.barrel || 0) : (up.barrel || 0), dm: s ? (F.dm || 1) : 1 + .15 * (up.powder || 0),
-      ai: s ? true : !!o.aiL, skill: s ? (F.skill || .4) : (o.skillL || .6), unl: o.stage || 1, dealt: 0 });
+      ai: net ? false : s ? true : !!o.aiL, skill: s ? (F.skill || .4) : (o.skillL || .6), unl: net ? 9 : o.stage || 1, dealt: 0 });
   }
   for (const sd of S.side) sd.gem0 = gemHp(sd);
   return S;
@@ -329,7 +345,7 @@ function foe(stage) {
   return { barrel: Math.min(3, Math.floor((stage - 1) / 3)), dm: Math.min(1.7, .8 + .055 * (stage - 1)), wall: Math.floor((stage - 1) * .5), thick: stage >= 8 ? 3 : 2,
     skill: Math.min(.8, .22 + .05 * stage), name: names[(stage - 1) % names.length] + (stage > names.length ? ' ' + (Math.floor((stage - 1) / names.length) + 1) + '세' : '') };
 }
-return { volF, C, W, H, X0, G, CI, AMMO, AORDER, cx, cy, cellAt, create, step, fire, plan, probe, launch, gateY, gemHp, castleHp, gemCenter, shotsOf, canUse, foe };
+return { rng, volF, C, W, H, X0, G, CI, AMMO, AORDER, cx, cy, cellAt, create, step, fire, plan, probe, launch, gateY, gemHp, castleHp, gemCenter, shotsOf, canUse, foe };
 })();
 if (typeof module !== 'undefined') module.exports = BC;
 </script>
@@ -734,35 +750,40 @@ function startBattle() {
   FOE = BC.foe(SAVE.stage);
   S = BC.create({ up: SAVE.up, foe: FOE, stage: SAVE.stage, seed: SAVE.stage * 31 + SAVE.plays * 7 + 1, cap: MOBILE ? 240 : 300 });
   S.aiT = 99; // the player opens
+  battleUI(); SAVE.plays++; save(); banner(0);
+}
+function battleUI() {
   blocksDirty = true; buildGates(S); AMMO = 'ball'; AIM = null; LAST = null; ghostIM.count = 0;
   for (const c of CANNONS) { c.y = null; c.ang = c.tgt = .6; }
-  $('lobby').hidden = true; $('res').hidden = true; $('hud').hidden = false; $('ammo').hidden = false;
-  $('foeName').textContent = FOE.name;
-  const tip = $('tip'); tip.hidden = SAVE.plays > 3; tip.style.opacity = 1;
-  SAVE.plays++; save(); audio(); renderAmmo(); banner(0);
+  for (const id of ['lobby', 'res', 'net']) $(id).hidden = true; $('hud').hidden = false; $('ammo').hidden = false;
+  $('meName').textContent = online() ? NET.names[0] + (ME === 0 ? ' (나)' : '') : '내 성';
+  $('foeName').textContent = online() ? NET.names[1] + (ME === 1 ? ' (나)' : '') : FOE.name;
+  const tip = $('tip'); tip.hidden = !online() && SAVE.plays > 3; tip.style.opacity = 1;
+  tip.innerHTML = ME ? '화면을 누른 채 뒤로(오른쪽 아래로) 끌어 조준하고, 놓으면 발사!<br>하늘의 ×관문을 지나면 포탄이 불어나요' : '화면을 누른 채 뒤로(왼쪽 아래로) 끌어 조준하고, 놓으면 발사!<br>하늘의 ×관문을 지나면 포탄이 불어나요';
+  audio(); renderAmmo();
 }
 function clearBattle() { S = null; DEB.length = 0; dotIM.count = 0; countTag.spr.visible = false; shellIM.count = haloIM.count = 0; TR.length = 0; }
 function renderAmmo() {
   if (!S) return;
-  $('ammo').innerHTML = BC.AORDER.map(k => { const A = BC.AMMO[k], lock = A.un > SAVE.stage, cd = S.side[0].cd[k] || 0, n = A.mend ? '' : '×' + BC.shotsOf(S.side[0], k);
+  $('ammo').innerHTML = BC.AORDER.map(k => { const A = BC.AMMO[k], lock = !online() && A.un > SAVE.stage, cd = S.side[ME].cd[k] || 0, n = A.mend ? '' : '×' + BC.shotsOf(S.side[ME], k);
     return `<button class="am${k === AMMO ? ' on' : ''}${lock || cd ? ' off' : ''}" data-k="${k}"><b>${lock ? '🔒' : A.ic}</b>${A.n}<span class="n">${lock ? A.un + '전' : cd ? cd + '턴 뒤' : n}</span></button>`; }).join('');
 }
 $('ammo').addEventListener('click', e => {
-  const b = e.target.closest('.am'); if (!b || !S || S.turn !== 0 || S.phase !== 'aim') return; const k = b.dataset.k, A = BC.AMMO[k];
-  if (A.un > SAVE.stage) { toast(`제 ${A.un}전부터 쓸 수 있어요`, '#ffe08a'); return; }
-  if (!BC.canUse(S, 0, k)) { toast('아직 준비 중이에요', '#ffe08a'); return; }
+  const b = e.target.closest('.am'); if (!b || !myTurn()) return; const k = b.dataset.k, A = BC.AMMO[k];
+  if (!online() && A.un > SAVE.stage) { toast(`제 ${A.un}전부터 쓸 수 있어요`, '#ffe08a'); return; }
+  if (!BC.canUse(S, ME, k)) { toast('아직 준비 중이에요', '#ffe08a'); return; }
   audio(); tone(600, .06, 'triangle', .03);
-  if (A.mend) { BC.fire(S, 0, 0, 0, 'mend'); handleEvents(); AMMO = 'ball'; renderAmmo(); return; }
+  if (A.mend) { doFire(ME, 0, 0, 'mend', null); handleEvents(); AMMO = 'ball'; renderAmmo(); return; }
   AMMO = k; renderAmmo();
 });
-function banner(s) { const b = $('turn'); b.textContent = s ? `${FOE.name}의 차례` : '내 차례 — 뒤로 끌어 조준!'; b.className = s ? 'foe' : 'me'; b.style.opacity = 1; clearTimeout(banner.h); banner.h = setTimeout(() => b.style.opacity = s ? .75 : .85, 1400); }
+function banner(s) { const b = $('turn'), mine = s === ME; b.textContent = mine ? '내 차례 — 뒤로 끌어 조준!' : `${sideName(s)}의 차례`; b.className = mine ? 'me' : 'foe'; b.style.opacity = 1; clearTimeout(banner.h); banner.h = setTimeout(() => b.style.opacity = mine ? .85 : .75, 1400); }
 let lastBoom = 0, booms = 0, gateSnd = 0, breaks = 0, falls = 0, kick = 0, splashN = 0;
 const BOOMFL = [new THREE.Color(.5, .8, 1.4), new THREE.Color(1.4, .7, .3), new THREE.Color(2, 1.2, .5)], GEMFL = new THREE.Color(1.2, 2.6, 3.6);
 function handleEvents() {
   for (const e of S.ev) {
     if (e.t === 'break' || e.t === 'fall' || e.t === 'build') { blocksDirty = true; }
     if (e.t === 'break') { const x = BC.cx(e.s, e.i), y = BC.cy(e.j); addDeb(x, y, e.m); if (breaks++ < 3) VX.burst(x, .4, y, 2, { color: 0x3a342c, speed: 1, up: .5, life: .8, size: .5, grav: .3, drag: 1.5 });
-      if (e.m === 3) { VX.burst(x, .5, y, 22, { color: [0x8ae4ff, 0xffffff], speed: 5, life: .8, size: .28 }); flashAt(x, y, 3, GEMFL, .3); tone(1200, .2, 'triangle', .04); tone(1600, .3, 'sine', .03, .05); VX.flash(e.s ? 'rgba(200,240,255,.28)' : 'rgba(255,60,40,.32)'); VX.shake(.35); } }
+      if (e.m === 3) { VX.burst(x, .5, y, 22, { color: [0x8ae4ff, 0xffffff], speed: 5, life: .8, size: .28 }); flashAt(x, y, 3, GEMFL, .3); tone(1200, .2, 'triangle', .04); tone(1600, .3, 'sine', .03, .05); VX.flash(e.s !== ME ? 'rgba(200,240,255,.28)' : 'rgba(255,60,40,.32)'); VX.shake(.35); } }
     else if (e.t === 'fall') { addDeb(BC.cx(e.s, e.i), BC.cy(e.j), e.m, true); falls++; }
     else if (e.t === 'build') VX.burst(BC.cx(e.s, e.i), 0, BC.cy(e.j), 3, { color: 0xffe08a, speed: 1, life: .5, size: .2 });
     else if (e.t === 'boom') {
@@ -780,10 +801,11 @@ function handleEvents() {
     else if (e.t === 'fire') {
       clearTimeout(banner.h); $('turn').style.opacity = 0; const c = CANNONS[e.s]; c.tgt = e.ang || .6; c.kick = 1;
       const a = ACTORS[e.s]; if (a) play(a, e.k === 'mend' ? 'Interact' : 'Melee_1H_Attack_Chop', { once: true, speed: 1.3 });
-      if (e.k === 'mend') { toast(e.s ? '적이 성을 고쳐요' : '성벽 보수!', '#ffe08a'); blocksDirty = true; tone(520, .15, 'triangle', .05); tone(660, .2, 'triangle', .05, .12); }
+      if (e.k === 'mend') { toast(e.s !== ME ? `${sideName(e.s)} 님이 성을 고쳐요` : '성벽 보수!', '#ffe08a'); blocksDirty = true; tone(520, .15, 'triangle', .05); tone(660, .2, 'triangle', .05, .12); }
       else { const L = BC.launch(S, e.s), dir = e.s ? -1 : 1; VX.burst(L.x + dir * Math.cos(e.ang) * 1.1, .3, L.y + Math.sin(e.ang) * 1.1, 14, { color: [0xffe0a0, 0xff8a3a, 0x888888], speed: 3, life: .45, size: .3 }); VX.shake(.3); kick = 1; flashAt(L.x + dir * Math.cos(e.ang) * 1.2, L.y + Math.sin(e.ang) * 1.2, 2.4, BOOMFL[2], .15); VX.burst(L.x + dir * Math.cos(e.ang) * 1.1, .3, L.y + Math.sin(e.ang) * 1.1, 6, { color: 0x9a9088, speed: 1.2, life: 1, size: .6, grav: .5, drag: 1.4 }); tone(70, .35, 'sawtooth', .07); }
     }
-    else if (e.t === 'turn') { banner(e.s); renderAmmo(); if (e.s === 0) { AMMO = BC.canUse(S, 0, AMMO) && !BC.AMMO[AMMO].mend ? AMMO : 'ball'; renderAmmo(); } else { S.aiT = 1.3; } }
+    else if (e.t === 'turn') { banner(e.s); if (e.s === ME) AMMO = BC.canUse(S, ME, AMMO) && !BC.AMMO[AMMO].mend ? AMMO : 'ball'; else if (!online()) S.aiT = 1.3; renderAmmo();
+      if (online()) { NET.turnT = performance.now(); if (NET.host) netSend(snapOf()); else { NET.need = true; trySnap(); } } }
   }
   if (falls > 5) { VX.shake(Math.min(1, .25 + falls * .03)); tone(45, .5, 'sawtooth', .06); } falls = 0;
   S.ev.length = 0;
@@ -794,6 +816,8 @@ function hud() {
   $('clock').textContent = `${S.round}턴`;
 }
 function finish(won) {
+  if (online()) return finishNet(won);
+  $('rNext').hidden = false; $('rGold').hidden = false; $('rLobby').textContent = '성으로';
   $('hud').hidden = true; $('ammo').hidden = true; $('tip').hidden = true; $('turn').style.opacity = 0; dotIM.count = 0; ghostIM.count = 0; countTag.spr.visible = false;
   let g;
   if (won) { g = 30 + SAVE.stage * 10 + Math.max(0, 12 - S.round) * 3; SAVE.best = Math.max(SAVE.best, SAVE.stage); SAVE.stage++; } else g = 10 + SAVE.stage * 3;
@@ -807,6 +831,16 @@ function finish(won) {
   else tone(110, .6, 'sawtooth', .06);
   setTimeout(() => { $('res').hidden = false; }, 1600);
 }
+function finishNet(won) {
+  NET.over = true; NET.ag = [0, 0]; clearTimeout(banner.h);
+  $('hud').hidden = true; $('ammo').hidden = true; $('tip').hidden = true; $('aimInfo').hidden = true; $('turn').style.opacity = 0; dotIM.count = 0; ghostIM.count = 0; countTag.spr.visible = false;
+  const foe = sideName(OPP()), how = S.round > 30 ? (won ? '30턴 끝 · 보석이 더 많이 남았어요' : '30턴 끝 · 보석이 더 많이 깨졌어요') : won ? `${S.round}턴 만에 보석을 깨뜨렸어요` : '내 보석이 깨졌어요';
+  $('rTitle').textContent = won ? '승리!' : '패배…'; $('rTitle').style.color = won ? '#ffe2a8' : '#ff9a8a';
+  $('rSub').textContent = `상대 ${foe} · ${how}`; $('rGold').hidden = true;
+  $('rNext').hidden = false; $('rNext').textContent = '한 판 더'; $('rLobby').textContent = '나가기';
+  if (won) { tone(523, .2, 'triangle', .06); tone(659, .2, 'triangle', .06, .15); tone(784, .4, 'triangle', .06, .3); if (ACTORS[ME]) play(ACTORS[ME], 'Cheering'); } else tone(110, .6, 'sawtooth', .06);
+  setTimeout(() => { $('res').hidden = false; }, 1600);
+}
 function toast(txt, col) { const t = $('toast'); t.textContent = txt; t.style.color = col; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 900); }
 let AC = null;
 function audio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
@@ -814,17 +848,17 @@ function tone(f, d, type = 'sine', v = .05, delay = 0) { if (!AC) return; try { 
 
 // ---------- input: pull back like a sling, let go to fire ----------
 let drag = null;
-const myTurn = () => S && S.turn === 0 && S.phase === 'aim';
+const myTurn = () => S && S.turn === ME && S.phase === 'aim' && !(online() && (NET.need || NET.over));
 function aimFrom(e) {
-  const dx = drag.x - e.clientX, dy = e.clientY - drag.y, len = Math.hypot(dx, dy), R = Math.min(innerWidth, innerHeight) * .42;
+  const dx = (drag.x - e.clientX) * (ME ? -1 : 1), dy = e.clientY - drag.y, len = Math.hypot(dx, dy), R = Math.min(innerWidth, innerHeight) * .42;
   let a = Math.atan2(dy, Math.max(dx, .001)); a = Math.max(.02, Math.min(1.45, a));
   const t = Math.min(1, len / R); return { a, v: 6 + 13.5 * t, t, len };
 }
 function showAim() {
   if (!AIM || !myTurn()) { dotIM.count = 0; $('aimInfo').hidden = true; return; }
-  const p = BC.probe(S, 0, AIM.a, AIM.v, BC.AMMO[AMMO].ng, 1 / 40);
-  setDots(dotIM, p.pts, 2, Math.ceil(scopeLen(SAVE.up.scope)));
-  CANNONS[0].tgt = AIM.a;
+  const p = BC.probe(S, ME, AIM.a, AIM.v, BC.AMMO[AMMO].ng, 1 / 40);
+  setDots(dotIM, p.pts, 2, Math.ceil(scopeLen(online() ? 1 : SAVE.up.scope)));
+  CANNONS[ME].tgt = AIM.a;
   const el = $('aimInfo'); el.hidden = false; el.textContent = `각도 ${Math.round(AIM.a * 180 / Math.PI)}° · 세기 ${Math.round(AIM.t * 100)}%`;
 }
 view.addEventListener('pointerdown', e => { audio(); if (!myTurn()) return; drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; AIM = null; try { view.setPointerCapture(e.pointerId); } catch (er) {} });
@@ -833,7 +867,7 @@ function release(e) {
   if (!drag || e.pointerId !== drag.id) return; drag = null;
   if (!myTurn() || !AIM) { AIM = null; return; }
   const A = AIM; AIM = null; LAST = A;
-  if (BC.fire(S, 0, A.a, A.v, AMMO)) { $('tip').style.opacity = 0; setDots(ghostIM, BC.probe(S, 0, A.a, A.v, 1, 1 / 30).pts, 3, 90); handleEvents(); if (BC.AMMO[AMMO].cd) AMMO = 'ball'; renderAmmo(); }
+  if (doFire(ME, A.a, A.v, AMMO)) { $('tip').style.opacity = 0; setDots(ghostIM, BC.probe(S, ME, A.a, A.v, 1, 1 / 30).pts, 3, 90); handleEvents(); if (BC.AMMO[AMMO].cd) AMMO = 'ball'; renderAmmo(); }
 }
 view.addEventListener('pointerup', release); view.addEventListener('pointercancel', e => { drag = null; AIM = null; });
 
@@ -858,10 +892,127 @@ function goFull() {
     if (p && p.then) p.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {}); } catch (e) {}
 }
 $('go').addEventListener('click', () => { if (!READY) return; goFull(); startBattle(); });
-$('rNext').addEventListener('click', () => startBattle());
-$('rLobby').addEventListener('click', () => { clearBattle(); lobbyScene(); $('res').hidden = true; $('lobby').hidden = false; renderLobby(); });
+$('rNext').addEventListener('click', () => { if (online()) { if (NET.over) { NET.ag[ME] = 1; netSend({ t: 'again' }); againCheck(); } return; } startBattle(); });
+$('rLobby').addEventListener('click', () => { netClose(); ME = 0; clearBattle(); lobbyScene(); $('res').hidden = true; $('lobby').hidden = false; renderLobby(); });
 // lobby backdrop: both castles standing and this stage's gates drifting
 function lobbyScene() { LS = BC.create({ stage: SAVE.stage, foe: BC.foe(SAVE.stage) }); LS.phase = 'show'; blocksDirty = true; buildGates(LS); for (const c of CANNONS) c.y = null; }
+
+// ---------- online 1:1: a 4-digit room code; PeerJS's public server only introduces the phones, then they talk directly ----------
+// Both phones run the same rules from the same seed with a fixed time step; only each shot (angle, power, weapon, gate clock) is sent.
+// After every turn the host sends its castle state; the guest compares and takes the host's if they ever drift apart.
+let ME = 0, NET = null, ACC = 0;
+const STEPDT = 1 / 60, TURN_SEC = 30, PFX = 'mugwagum-bombard-', NICK_KEY = 'mug-bombard-nick';
+const OPP = () => 1 - ME, online = () => !!(NET && NET.started);
+const sideName = s => online() ? NET.names[s] : s ? (FOE ? FOE.name : '적') : '나';
+function loadPeer() { return window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../lib/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('peerjs')); document.head.appendChild(s); }); }
+const netStatus = t => { $('nStat').textContent = t; };
+const myNick = () => ($('nNick').value || '').trim().slice(0, 10) || (NET && NET.host ? '방장' : '도전자');
+const netSend = m => { try { if (NET && NET.conn && NET.conn.open) NET.conn.send(m); } catch (e) {} };
+function netClose() {
+  if (!NET) return; const N = NET; NET = null; clearInterval(N.ping);
+  try { if (N.conn && N.conn.open) N.conn.send({ t: 'bye' }); } catch (e) {}
+  setTimeout(() => { try { N.conn && N.conn.close(); } catch (e) {} try { N.peer && N.peer.destroy(); } catch (e) {} }, 150);
+}
+function bindConn(c) {
+  NET.conn = c; const mine = NET;
+  c.on('data', m => { if (NET === mine) netRecv(m); });
+  c.on('close', () => { if (NET === mine) netLost('상대와 연결이 끊겼어요'); });
+  c.on('error', () => { if (NET === mine) netLost('상대와 연결이 끊겼어요'); });
+}
+async function netBegin(host) {
+  audio(); goFull(); netClose(); try { localStorage.setItem(NICK_KEY, $('nNick').value.trim().slice(0, 10)); } catch (e) {}
+  const code = $('nJoin').value.replace(/\D/g, '');
+  if (!host && code.length !== 4) { netStatus('4자리 코드를 넣어 주세요'); return; }
+  netStatus('연결 준비 중…'); $('nCodeBox').hidden = true;
+  try { await loadPeer(); } catch (e) { netStatus('연결 도구를 불러오지 못했어요. 인터넷을 확인해 주세요'); return; }
+  const N = NET = { host, q: [], tries: 0, lastRx: performance.now(), ag: [0, 0] };
+  const fail = e => { if (NET !== N) return; if (N.started) netLost('상대와 연결이 끊겼어요');
+    else { netStatus(e && e.type === 'peer-unavailable' ? '그 코드의 방이 없어요. 코드를 다시 확인해 주세요' : '연결하지 못했어요' + (e && e.type ? ` (${e.type})` : '')); netClose(); } };
+  if (host) {
+    const open = () => {
+      const c4 = String(1000 + Math.floor(Math.random() * 9000)), peer = new Peer(PFX + c4, { debug: 0 }); N.peer = peer;
+      peer.on('open', () => { if (NET !== N) return; $('nCode').textContent = c4; $('nCodeBox').hidden = false; netStatus('친구에게 코드를 알려 주세요. 들어오면 바로 시작해요'); });
+      peer.on('error', e => { if (NET !== N) return; if (e.type === 'unavailable-id' && N.tries++ < 6) { peer.destroy(); open(); } else fail(e); });
+      peer.on('connection', c => { if (NET !== N) return; if (N.conn) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 400); }); return; } bindConn(c); });
+      peer.on('disconnected', () => { if (NET === N && !N.started) try { peer.reconnect(); } catch (e) {} });
+    };
+    open();
+  } else {
+    const peer = new Peer({ debug: 0 }); N.peer = peer;
+    peer.on('open', () => { if (NET !== N) return; netStatus('방에 들어가는 중…'); const c = peer.connect(PFX + code, { reliable: true }); bindConn(c); c.on('open', () => c.send({ t: 'hello', nick: myNick() })); });
+    peer.on('error', fail);
+  }
+}
+const cleanNick = (v, d) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) : '') || d;
+function netRecv(m) {
+  if (!m || typeof m !== 'object') return; NET.lastRx = performance.now();
+  if (m.t === 'full') { netStatus('이미 대전 중인 방이에요'); netClose(); }
+  else if (m.t === 'hello' && NET.host && !NET.started) { NET.guest = cleanNick(m.nick, '도전자'); hostStart(); }
+  else if (m.t === 'start' && !NET.host) { NET.seed = m.seed >>> 0; NET.gs = Math.max(1, Math.min(9, m.gs | 0)); NET.names = [cleanNick(m.names && m.names[0], '방장'), myNick()]; startNet(); }
+  else if (m.t === 'fire' && online() && BC.AMMO[m.k] && isFinite(m.a) && isFinite(m.v) && isFinite(m.st)) NET.q.push(m);
+  else if (m.t === 'snap' && online() && !NET.host) { NET.snap = m; trySnap(); }
+  else if (m.t === 'again' && NET.over) { NET.ag[OPP()] = 1; againCheck(); }
+  else if (m.t === 'bye') netLost('상대가 나갔어요');
+}
+function hostStart() {
+  NET.seed = (Math.random() * 4294967295) >>> 0; NET.gs = 3 + NET.seed % 5; NET.names = [myNick(), NET.guest || '도전자'];
+  netSend({ t: 'start', seed: NET.seed, gs: NET.gs, names: NET.names }); startNet();
+}
+function againCheck() {
+  if (!NET || !NET.over) return;
+  if (NET.ag[0] && NET.ag[1] && NET.host) { NET.ag = [0, 0]; hostStart(); }
+  else if (NET.ag[ME]) $('rSub').textContent = `${sideName(OPP())}의 대답을 기다려요…`;
+  else $('rSub').textContent = `${sideName(OPP())} 님이 한 판 더 하자고 해요`;
+}
+function startNet() {
+  ME = NET.host ? 0 : 1; NET.started = true; NET.over = false; NET.q = []; NET.snap = null; NET.need = false; NET.fixes = 0; NET.ag = [0, 0];
+  clearBattle(); ACC = 0;
+  S = BC.create({ net: 1, seed: NET.seed, stage: NET.gs, cap: 240 }); S.aiT = 99;
+  FOE = { name: NET.names[OPP()] };
+  battleUI(); banner(S.turn); NET.turnT = performance.now();
+  clearInterval(NET.ping); const N = NET;
+  NET.ping = setInterval(() => { if (NET !== N) return clearInterval(N.ping); netSend({ t: 'ping' }); if (!N.over && performance.now() - N.lastRx > 25000) netLost('상대의 응답이 없어요'); }, 2000);
+}
+// the host's state after each turn; the guest holds its own shot until it has checked against it
+function snapOf() { return { t: 'snap', round: S.round, turn: S.turn, sd: S.side.map(d => ({ g: d.g, hp: d.hp, cd: d.cd })) }; }
+function trySnap() {
+  const m = NET && NET.snap; if (!m || !S) return;
+  if (m.round < S.round || (m.round === S.round && m.turn < S.turn)) { NET.snap = null; return; }
+  if (m.round !== S.round || m.turn !== S.turn || S.phase !== 'aim') return;
+  NET.snap = null; NET.need = false;
+  if (JSON.stringify(snapOf().sd) !== JSON.stringify(m.sd)) {
+    m.sd.forEach((d, s) => { const sd = S.side[s]; sd.g = d.g; sd.hp = d.hp; sd.cd = d.cd || {}; });
+    NET.fixes++; blocksDirty = true; console.info('[포격전] 방장 기준으로 성 상태를 맞췄어요', S.round, S.turn);
+  }
+  renderAmmo();
+}
+function doFire(s, a, v, k, st) {
+  if (online()) { if (st != null) S.t = st; S.r = BC.rng((NET.seed ^ Math.imul(S.round * 2 + s + 1, 2654435761)) >>> 0); }
+  const t0 = S.t, ok = BC.fire(S, s, a, v, k);
+  if (ok && online() && s === ME) netSend({ t: 'fire', a, v, k, st: t0, round: S.round });
+  return ok;
+}
+function netTick(now) {
+  if (!online() || !S || NET.over) return;
+  if (S.phase === 'aim' && S.turn === OPP() && NET.q.length) { const m = NET.q.shift(); doFire(OPP(), m.a, m.v, m.k, m.st); handleEvents(); }
+  if (!NET.host) trySnap();
+  if (S.phase !== 'aim') return;
+  const left = TURN_SEC - (now - NET.turnT) / 1000;
+  $('clock').textContent = `${S.round}턴 · ${Math.max(0, Math.ceil(left))}초`;
+  if (S.turn === ME && left <= 0 && !NET.need) { drag = null; AIM = null; const L = LAST || { a: .6, v: 12 }; if (doFire(ME, L.a, L.v, 'ball')) { toast('시간 초과 — 자동 발사', '#ffe08a'); handleEvents(); AMMO = 'ball'; renderAmmo(); } }
+  else if (S.turn === OPP() && left < -25) netLost('상대의 응답이 없어요');
+}
+function netLost(msg) {
+  if (!NET) return; const was = NET.started, over = NET.over; netClose();
+  if (over) { $('rSub').textContent = msg; $('rNext').hidden = true; return; }
+  ME = 0; if (was) { clearBattle(); lobbyScene(); for (const id of ['hud', 'ammo', 'tip', 'aimInfo', 'res']) $(id).hidden = true; $('turn').style.opacity = 0; }
+  $('lobby').hidden = true; $('net').hidden = false; $('nCodeBox').hidden = true; netStatus(msg);
+}
+$('nOpen').addEventListener('click', () => { audio(); $('lobby').hidden = true; $('net').hidden = false; $('nCodeBox').hidden = true; netStatus(READY ? '' : '그림을 불러오는 중이에요…'); try { $('nNick').value = localStorage.getItem(NICK_KEY) || ''; } catch (e) {} });
+$('nHost').addEventListener('click', () => { if (READY) netBegin(true); });
+$('nGo').addEventListener('click', () => { if (READY) netBegin(false); });
+$('nJoin').addEventListener('keydown', e => { if (e.key === 'Enter' && READY) netBegin(false); });
+$('nBack').addEventListener('click', e => { e.preventDefault(); netClose(); $('net').hidden = true; $('lobby').hidden = false; renderLobby(); });
 
 // ---------- loop ----------
 function resize() {
@@ -881,8 +1032,12 @@ function frame(now) {
   if (S) {
     // the killing blow plays in slow motion: a volley in the air while either gem is nearly gone
     const close = S.phase === 'fly' && Math.min(BC.gemHp(S.side[0]) / S.side[0].gem0, BC.gemHp(S.side[1]) / S.side[1].gem0) < .25, sdt = dt * (close ? .45 : 1);
-    if (S.phase !== 'win' && S.phase !== 'lose') { BC.step(S, sdt); handleEvents(); hud(); }
-    if ((S.phase === 'win' || S.phase === 'lose') && !S.done) { S.done = true; handleEvents(); finish(S.phase === 'win'); }
+    if (S.phase !== 'win' && S.phase !== 'lose') {
+      if (online()) { ACC += sdt; let n = 0; while (ACC >= STEPDT && n++ < 8 && S.phase !== 'win' && S.phase !== 'lose') { BC.step(S, STEPDT); ACC -= STEPDT; } if (n >= 8) ACC = 0; }
+      else BC.step(S, sdt);
+      handleEvents(); hud(); netTick(now);
+    }
+    if ((S.phase === 'win' || S.phase === 'lose') && !S.done) { S.done = true; handleEvents(); finish(S.phase === (ME ? 'lose' : 'win')); }
     showAim(); syncShells(S, dt); updCount(S);
   } else if (LS) LS.t += dt;
   if (D) { syncBlocks(D); updGates(D, dt); updCannons(D, dt); }
@@ -903,7 +1058,7 @@ function frame(now) {
 lobbyScene(); renderLobby(); requestAnimationFrame(frame);
 loadAssets().then(() => { READY = true; $('lb').hidden = true; ACTORS = [makeActor(0), makeActor(1)]; renderLobby(); })
   .catch(e => { console.error(e); $('go').textContent = '불러오기 실패 — 새로고침해 주세요'; });
-window.__B = { get S() { return S; }, BC, SAVE: () => SAVE, startBattle, setS: v => { SAVE = v; save(); renderLobby(); }, aim: (a, v) => { AIM = { a, v, t: (v - 6) / 13.5, len: 99 }; }, fire: (a, v) => { AIM = { a, v, t: (v - 6) / 13.5, len: 99 }; drag = { id: -1 }; release({ pointerId: -1 }); } };
+window.__B = { get S() { return S; }, get NET() { return NET; }, get ME() { return ME; }, netBegin, BC, SAVE: () => SAVE, startBattle, setS: v => { SAVE = v; save(); renderLobby(); }, aim: (a, v) => { AIM = { a, v, t: (v - 6) / 13.5, len: 99 }; }, fire: (a, v) => { AIM = { a, v, t: (v - 6) / 13.5, len: 99 }; drag = { id: -1 }; release({ pointerId: -1 }); } };
 </script>
 </body>
 </html>
