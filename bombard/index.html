@@ -117,7 +117,7 @@ input{font-family:inherit;font-size:16px;color:var(--text);background:rgba(0,0,0
     <input id="nNick" maxlength="10" placeholder="닉네임 (안 써도 돼요)" autocomplete="off">
     <button class="big" id="nHost">방 만들기</button>
     <div class="code" id="nCodeBox" hidden>방 코드<b id="nCode">----</b><button class="big ghost" id="nInvite" style="margin:8px 0 0">📨 문자로 초대 보내기</button></div>
-    <div class="row2" style="align-items:center"><input id="nJoin" inputmode="numeric" maxlength="4" placeholder="받은 코드 4자리" autocomplete="off" style="flex:1"><button class="big ghost" id="nGo" style="flex:.5;margin:4px 0 8px">참가</button></div>
+    <div class="row2" id="nJoinRow" style="align-items:center"><input id="nJoin" inputmode="numeric" maxlength="4" placeholder="받은 코드 4자리" autocomplete="off" style="flex:1"><button class="big ghost" id="nGo" style="flex:.5;margin:4px 0 8px">참가</button></div>
     <div class="sub" id="nStat"></div>
     <a class="lnk" id="nBack" href="#">‹ 돌아가기</a>
   </div>
@@ -964,44 +964,83 @@ const netStatus = t => { $('nStat').textContent = t; };
 const myNick = () => ($('nNick').value || '').trim().slice(0, 10) || (NET && NET.host ? '방장' : '도전자');
 const netSend = m => { try { if (NET && NET.conn && NET.conn.open) NET.conn.send(m); } catch (e) {} };
 function netClose() {
-  if (!NET) return; const N = NET; NET = null; clearInterval(N.ping);
+  if (!NET) return; const N = NET; NET = null; clearInterval(N.ping); clearTimeout(N.rt);
   try { if (N.conn && N.conn.open) N.conn.send({ t: 'bye' }); } catch (e) {}
   setTimeout(() => { try { N.conn && N.conn.close(); } catch (e) {} try { N.peer && N.peer.destroy(); } catch (e) {} }, 150);
 }
 function bindConn(c) {
   NET.conn = c; const mine = NET;
   c.on('data', m => { if (NET === mine) netRecv(m); });
-  c.on('close', () => { if (NET === mine) netLost('상대와 연결이 끊겼어요'); });
-  c.on('error', () => { if (NET === mine) netLost('상대와 연결이 끊겼어요'); });
+  c.on('close', () => { if (NET === mine && mine.conn === c) netLost('상대와 연결이 끊겼어요'); });
+  c.on('error', () => { if (NET === mine && mine.conn === c) netLost('상대와 연결이 끊겼어요'); });
 }
+// 방을 만든 사람에게는 참가 칸을 숨기고, 기다리는 동안 연결이 끊기면 같은 코드로 다시 연다
+function netForm(hosting) { $('nJoinRow').hidden = hosting; $('nHost').hidden = hosting; if (!hosting) $('nCodeBox').hidden = true; }
+const SOFT = t => /network|server-error|socket-error|socket-closed|disconnected/.test(t || '');
+const netMsg = e => e && e.type === 'peer-unavailable' ? '그 코드의 방이 없어요. 코드를 다시 확인하거나, 방장에게 화면을 켜 두라고 해 주세요'
+  : SOFT(e && e.type) ? '연결 서버에 닿지 못했어요. 인터넷을 확인하고 다시 눌러 주세요' : '연결하지 못했어요' + (e && e.type ? ` (${e.type})` : '');
 async function netBegin(host) {
   audio(); goFull(); netClose(); try { localStorage.setItem(NICK_KEY, $('nNick').value.trim().slice(0, 10)); } catch (e) {}
   const code = $('nJoin').value.replace(/\D/g, '');
   if (!host && code.length !== 4) { netStatus('4자리 코드를 넣어 주세요'); return; }
-  netStatus('연결 준비 중…'); $('nCodeBox').hidden = true;
-  try { await loadPeer(); } catch (e) { netStatus('연결 도구를 불러오지 못했어요. 인터넷을 확인해 주세요'); return; }
-  const N = NET = { host, q: [], tries: 0, lastRx: performance.now(), ag: [0, 0] };
-  const fail = e => { if (NET !== N) return; if (N.started) netLost('상대와 연결이 끊겼어요');
-    else { netStatus(e && e.type === 'peer-unavailable' ? '그 코드의 방이 없어요. 코드를 다시 확인해 주세요' : '연결하지 못했어요' + (e && e.type ? ` (${e.type})` : '')); netClose(); } };
+  netStatus('연결 준비 중…'); netForm(host); $('nCodeBox').hidden = true;
+  try { await loadPeer(); } catch (e) { netStatus('연결 도구를 불러오지 못했어요. 인터넷을 확인해 주세요'); netForm(false); return; }
+  const N = NET = { host, q: [], tries: 0, re: 0, lastRx: performance.now(), ag: [0, 0] };
+  const fail = e => { if (NET !== N) return; if (N.started) netLost('상대와 연결이 끊겼어요'); else { netStatus(netMsg(e)); netClose(); netForm(false); } };
   if (host) {
-    const open = () => {
-      const c4 = String(1000 + Math.floor(Math.random() * 9000)), peer = new Peer(PFX + c4, { debug: 0 }); N.peer = peer;
-      peer.on('open', () => { if (NET !== N) return; $('nCode').textContent = c4; $('nCodeBox').hidden = false; netStatus('친구에게 코드를 알려 주세요. 들어오면 바로 시작해요'); });
-      peer.on('error', e => { if (NET !== N) return; if (e.type === 'unavailable-id' && N.tries++ < 6) { peer.destroy(); open(); } else fail(e); });
-      peer.on('connection', c => { if (NET !== N) return; if (N.conn) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 400); }); return; } bindConn(c); });
-      peer.on('disconnected', () => { if (NET === N && !N.started) try { peer.reconnect(); } catch (e) {} });
+    // 기다리는 중에 화면이 꺼지거나 메신저로 넘어가면 연결 서버와의 연결이 끊긴다 → 같은 코드로 다시 연다
+    N.rehost = () => {
+      if (NET !== N || N.started || N.rt) return;
+      if (N.re++ >= 30) { fail({ type: 'network' }); return; }
+      netStatus('연결이 잠깐 끊겼어요. 같은 코드로 다시 여는 중…');
+      N.rt = setTimeout(() => {
+        N.rt = 0; if (NET !== N || N.started) return;
+        const p = N.peer;
+        if (p && !p.destroyed && p.disconnected) { try { p.reconnect(); return; } catch (e) {} }
+        try { p && p.destroy(); } catch (e) {}
+        open(true);
+      }, N.re < 3 ? 800 : 2000);
     };
-    open();
+    const open = keep => {
+      if (!keep) N.c4 = String(1000 + Math.floor(Math.random() * 9000));
+      const peer = new Peer(PFX + N.c4, { debug: 0 }); N.peer = peer;
+      peer.on('open', () => { if (NET !== N || N.peer !== peer) return; N.shown = true; N.re = 0; $('nCode').textContent = N.c4; $('nCodeBox').hidden = false; netStatus('친구를 기다리는 중… 친구가 이 코드를 넣으면 바로 시작해요'); });
+      peer.on('error', e => {
+        if (NET !== N || N.peer !== peer) return;
+        if (e.type === 'unavailable-id' && !N.shown && N.tries++ < 6) { peer.destroy(); open(false); }
+        else if (!N.started && (SOFT(e.type) || (e.type === 'unavailable-id' && N.shown))) N.rehost();
+        else fail(e);
+      });
+      peer.on('connection', c => { if (NET !== N) return; if (N.conn) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 400); }); return; } bindConn(c); });
+      peer.on('disconnected', () => { if (NET === N && N.peer === peer && !N.started) N.rehost(); });
+    };
+    open(false);
   } else {
-    const peer = new Peer({ debug: 0 }); N.peer = peer;
-    peer.on('open', () => { if (NET !== N) return; netStatus('방에 들어가는 중…'); const c = peer.connect(PFX + code, { reliable: true }); bindConn(c); c.on('open', () => c.send({ t: 'hello', nick: myNick() })); });
-    peer.on('error', fail);
+    // 방장이 잠깐 다시 연결 중일 수 있으니 몇 번 더 두드려 본다
+    const join = () => {
+      if (NET !== N) return;
+      const peer = new Peer({ debug: 0 }); N.peer = peer;
+      const again = (e, why) => {
+        if (NET !== N || N.peer !== peer || N.started) return;
+        if (N.tries++ < 4) { netStatus(`${why} 다시 시도하는 중… (${N.tries}/4)`); N.conn = null; try { peer.destroy(); } catch (x) {} setTimeout(join, 2500); }
+        else fail(e);
+      };
+      peer.on('open', () => {
+        if (NET !== N || N.peer !== peer) return; netStatus('방에 들어가는 중…');
+        const c = peer.connect(PFX + code, { reliable: true }); bindConn(c); c.on('open', () => c.send({ t: 'hello', nick: myNick() }));
+        // 연결 서버는 됐는데 두 기기가 서로 닿지 못하는 경우 (회사·학교 와이파이 등)
+        setTimeout(() => { if (NET === N && N.peer === peer && !N.started && !(c.open)) again({ type: 'webrtc' }, '상대 기기에 닿지 않아요.'); }, 12000);
+      });
+      peer.on('error', e => { if (e.type === 'peer-unavailable' || SOFT(e.type)) again(e, e.type === 'peer-unavailable' ? '방을 못 찾았어요.' : '연결 서버가 불안정해요.'); else if (NET === N && N.peer === peer) fail(e); });
+    };
+    join();
   }
 }
+addEventListener('visibilitychange', () => { if (!document.hidden && NET && NET.host && !NET.started && NET.peer && (NET.peer.disconnected || NET.peer.destroyed)) NET.rehost && NET.rehost(); });
 const cleanNick = (v, d) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) : '') || d;
 function netRecv(m) {
   if (!m || typeof m !== 'object') return; NET.lastRx = performance.now();
-  if (m.t === 'full') { netStatus('이미 대전 중인 방이에요'); netClose(); }
+  if (m.t === 'full') { netStatus('이미 대전 중인 방이에요'); netClose(); netForm(false); }
   else if (m.t === 'hello' && NET.host && !NET.started) { NET.guest = cleanNick(m.nick, '도전자'); hostStart(); }
   else if (m.t === 'start' && !NET.host) { NET.seed = m.seed >>> 0; NET.gs = Math.max(1, Math.min(9, m.gs | 0)); NET.names = [cleanNick(m.names && m.names[0], '방장'), myNick()]; startNet(); }
   else if (m.t === 'fire' && online() && BC.AMMO[m.k] && isFinite(m.a) && isFinite(m.v) && isFinite(m.st)) NET.q.push(m);
@@ -1063,9 +1102,9 @@ function netLost(msg) {
   if (!NET) return; const was = NET.started, over = NET.over; netClose();
   if (over) { $('rSub').textContent = msg; $('rNext').hidden = true; return; }
   ME = 0; if (was) { clearBattle(); lobbyScene(); for (const id of ['hud', 'ammo', 'tip', 'aimInfo', 'res']) $(id).hidden = true; $('turn').style.opacity = 0; }
-  $('lobby').hidden = true; $('net').hidden = false; $('nCodeBox').hidden = true; netStatus(msg);
+  $('lobby').hidden = true; $('net').hidden = false; netForm(false); netStatus(msg);
 }
-$('nOpen').addEventListener('click', () => { audio(); $('lobby').hidden = true; $('net').hidden = false; $('nCodeBox').hidden = true; netStatus(READY ? '' : '그림을 불러오는 중이에요…'); try { $('nNick').value = localStorage.getItem(NICK_KEY) || ''; } catch (e) {} });
+$('nOpen').addEventListener('click', () => { audio(); $('lobby').hidden = true; $('net').hidden = false; netForm(false); netStatus(READY ? '' : '그림을 불러오는 중이에요…'); try { $('nNick').value = localStorage.getItem(NICK_KEY) || ''; } catch (e) {} });
 $('nHost').addEventListener('click', () => { if (READY) netBegin(true); });
 // invite: a link that opens this page with the code filled in, so a friend needs nothing installed
 function inviteLink() { return location.origin + location.pathname + '?room=' + $('nCode').textContent; }
@@ -1080,7 +1119,7 @@ const ROOM = (new URLSearchParams(location.search).get('room') || '').replace(/\
 if (ROOM.length === 4) { history.replaceState(null, '', location.pathname); $('lobby').hidden = true; $('net').hidden = false; $('nJoin').value = ROOM; netStatus('초대받은 방에 들어갈 준비 중…'); try { $('nNick').value = localStorage.getItem(NICK_KEY) || ''; } catch (e) {} }
 $('nGo').addEventListener('click', () => { if (READY) netBegin(false); });
 $('nJoin').addEventListener('keydown', e => { if (e.key === 'Enter' && READY) netBegin(false); });
-$('nBack').addEventListener('click', e => { e.preventDefault(); netClose(); $('net').hidden = true; $('lobby').hidden = false; renderLobby(); });
+$('nBack').addEventListener('click', e => { e.preventDefault(); netClose(); netForm(false); $('net').hidden = true; $('lobby').hidden = false; renderLobby(); });
 
 // ---------- loop ----------
 function resize() {
