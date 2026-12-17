@@ -139,8 +139,8 @@ input{font-family:inherit;font-size:16px;color:var(--text);background:rgba(0,0,0
    포탄은 상대 성 칸에 맞아 터지고(자기 성은 통과), 받침이 끊긴 칸은 무너진다. 상대 보석을 모두 깨면 이긴다. */
 const BC = (() => {
 'use strict';
-const C = .45, W = 12, H = 23, X0 = 6.6, G = 9.8, CI = 5;
-const HP = { 1: 10, 2: 6, 3: 22 };
+const C = .45, W = 12, H = 23, X0 = 10.5, G = 9.8, CI = 5, MW = 18, MH = 28, XMAX = X0 + W * C + 10, VMIN = 7, VMAX = 23;
+const HP = { 1: 10, 2: 6, 3: 22, 4: 4 };
 const AMMO = {
   ball:  { n: '포탄', ic: '⚫', d: '관문을 지나면 불어나요', shots: 1, per: 1, dmg: 2.6, r: .5, un: 1 },
   arrow: { n: '화살 다발', ic: '🏹', d: '여러 발, 벽 한 칸을 뚫어요', shots: 3, per: 2, dmg: 1, r: .3, pierce: 1, un: 2 },
@@ -152,6 +152,20 @@ function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79
 const sgn = s => s ? 1 : -1;
 const cx = (s, i) => sgn(s) * (X0 + (i + .5) * C), cy = j => (j + .5) * C;
 function cellAt(x, y) { const s = x < 0 ? 0 : 1, i = Math.floor((Math.abs(x) - X0) / C), j = Math.floor(y / C); if (i < 0 || i >= W || j < 0 || j >= H) return null; return { s, i, j }; }
+// the mountain between the castles: a neutral heap of rock cells. Shells of either lord break it; lob over it or dig through it
+const mx = i => (i - MW / 2 + .5) * C;
+function midAt(x, y) { const i = Math.floor(x / C + MW / 2), j = Math.floor(y / C); return i >= 0 && i < MW && j >= 0 && j < MH ? { i, j } : null; }
+function makeMid(stage) {
+  const r = rng(stage * 104729 + 11), pk = (MW - 1) / 2 + (r() - .5) * 3, top = 19 + Math.floor(r() * 4), two = stage > 1 && r() < .35, g = [];
+  for (let i = 0; i < MW; i++) {
+    const d = Math.abs(i - pk) / (MW / 2 + 1); let h = top * (1 - Math.pow(d, 1.25)) + (r() - .5) * 1.6;
+    if (two && Math.abs(i - pk) < 1.2) h -= 5;                                   // a notch in the summit: two peaks
+    h = Math.max(2, Math.min(MH - 1, Math.round(h)));
+    const col = new Array(MH).fill(0); for (let j = 0; j < h; j++) col[j] = 4; g.push(col);
+  }
+  const hp = g.map((col, i) => col.map((t, j) => t ? HP[4] * (j < 3 ? 1.5 : 1) : 0));   // the root is harder
+  return { g, orig: g.map(c => c.slice()), hp, hpMax: hp.map(c => c.slice()) };
+}
 // castle layout: walls, three floors, windows on the front, gem in the back room, battlements
 function layout(thick) {
   const g = []; for (let i = 0; i < W; i++) { g.push(new Array(H).fill(0)); }
@@ -171,8 +185,10 @@ function layout(thick) {
 const GSIZE = { 'x2': 2.5, 'x3': 2.2, 'x5': 1.8, 'x10': 1.35, 'x20': 1.05, '+5': 2.3, '+10': 1.9, '/2': 2.7, '/3': 2.4 };
 function makeGates(stage) {
   const r = rng(stage * 7919 + 3), slots = [];
-  for (const x of [1.25, 3.5]) for (const y of [4, 7.3, 10.6]) slots.push({ x, y });
+  for (const x of [5, 7.6]) for (const y of [4, 7.3, 10.6]) slots.push({ x, y });
+  slots.push({ x: 2.3, y: 12.6 });                                             // one pair rides above the mountain's shoulders
   for (let k = slots.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [slots[k], slots[j]] = [slots[j], slots[k]]; }
+  if (slots[0].y < 5) { const k = slots.findIndex(q => q.y > 5); [slots[0], slots[k]] = [slots[k], slots[0]]; }   // the biggest gate is never down behind the mountain
   const kinds = [stage >= 5 ? 'x20' : stage >= 2 ? 'x10' : 'x5', stage >= 2 ? 'x3' : 'x2', '+10'];
   if (stage >= 2) kinds.push(stage >= 6 ? '/3' : '/2');
   if (stage >= 3) kinds.push(['x2', 'x3', '+5', 'x5'][Math.floor(r() * 4)]);
@@ -187,7 +203,7 @@ function gateY(S, g) { return g.y0 + g.amp * Math.sin(S.t * g.sp + g.ph); }
 function create(o) {
   // o: { up: {barrel, powder, wall}, foe: {shots, dm, wall, thick, skill}, stage, seed, aiL, skillL, cap }
   const S = { t: 0, turn: 0, round: 1, phase: 'aim', wait: 0, aiT: 1.4, proj: [], ev: [], vol: null, cap: o.cap || 300, stage: o.stage || 1,
-    r: rng(o.seed || 1), gates: makeGates(o.stage || 1), side: [] };
+    r: rng(o.seed || 1), gates: makeGates(o.stage || 1), mid: makeMid(o.stage || 1), side: [] };
   const net = !!o.net, up = net ? {} : o.up || {}, F = net ? {} : o.foe || {};   // online: both lords on the same plain footing
   for (const s of [0, 1]) {
     const lay = layout(s ? (F.thick || 2) : 2), mult = 1 + .1 * (s ? (F.wall || 0) : (up.wall || 0));
@@ -245,7 +261,14 @@ function move(S, p, h) {
   }
   if (p.dead) return;
   if (p.y <= 0) { if (Math.abs(p.x) > X0 - .5 && Math.sign(p.x) !== sgn(p.s)) blast(S, p.x, 0, p.r, p.dmg * S.vol.f * .5, p.s, p.k); else S.ev.push({ t: 'splash', x: p.x }); p.dead = 1; return; }
-  if (Math.abs(p.x) > 26 || p.t > 9) { p.dead = 1; return; }
+  if (Math.abs(p.x) > XMAX || p.t > 9) { p.dead = 1; return; }
+  const mc = midAt(p.x, p.y);
+  if (mc && S.mid.g[mc.i][mc.j]) {
+    const M = S.mid;
+    if (p.pierce > 0) { p.pierce--; M.hp[mc.i][mc.j] -= p.dmg * S.vol.f; S.ev.push({ t: 'chip', x: p.x, y: p.y, owner: p.s });
+      if (M.hp[mc.i][mc.j] <= 0) { S.ev.push({ t: 'break', s: 2, i: mc.i, j: mc.j, m: 4 }); M.g[mc.i][mc.j] = 0; M.hp[mc.i][mc.j] = 0; collapse(S, 2); } p.vx *= .85; return; }
+    blastMid(S, p.x, p.y, p.r, p.dmg * S.vol.f, p.s, p.k); p.dead = 1; return;
+  }
   const c = cellAt(p.x, p.y);
   if (c && c.s !== p.s && S.side[c.s].g[c.i][c.j]) {
     const F = S.side[c.s];
@@ -268,9 +291,20 @@ function blast(S, x, y, r, dmg, owner, kind) {
   if (broke) collapse(S, foe);
   return broke;
 }
-// cells not connected to the foundation fall
+function blastMid(S, x, y, r, dmg, owner, kind) {
+  const M = S.mid; let broke = 0;
+  for (let i = 0; i < MW; i++) for (let j = 0; j < MH; j++) {
+    if (!M.g[i][j]) continue;
+    const d = Math.hypot(mx(i) - x, cy(j) - y); if (d > r + C * .7) continue;
+    M.hp[i][j] -= dmg * Math.max(.35, 1 - d / (r + C));
+    if (M.hp[i][j] <= .001) { S.ev.push({ t: 'break', s: 2, i, j, m: 4 }); M.g[i][j] = 0; M.hp[i][j] = 0; broke++; }
+  }
+  S.ev.push({ t: 'boom', x, y, r, kind, owner, big: dmg > 6 });
+  if (broke) collapse(S, 2);
+}
+// cells not connected to the foundation fall (s 2 is the mountain)
 function collapse(S, s) {
-  const sd = S.side[s], seen = sd.g.map(c => c.map(() => 0)), q = [];
+  const sd = s === 2 ? S.mid : S.side[s], W = sd.g.length, H = sd.g[0].length, seen = sd.g.map(c => c.map(() => 0)), q = [];
   for (let i = 0; i < W; i++) if (sd.g[i][0]) { seen[i][0] = 1; q.push([i, 0]); }
   while (q.length) { const [i, j] = q.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || ii >= W || jj < 0 || jj >= H || seen[ii][jj] || !sd.g[ii][jj]) continue; seen[ii][jj] = 1; q.push([ii, jj]); } }
   for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) if (sd.g[i][j] && !seen[i][j]) {
@@ -317,7 +351,8 @@ function probe(S, s, a, v, ng, dt = 1 / 40) {
     if (!ng) for (let gi = 0; gi < S.gates.length; gi++) { if (gm & (1 << gi)) continue; const g = S.gates[gi];
       if (Math.abs(x - g.x) < g.w / 2 && Math.abs(y - (g.y0 + g.amp * Math.sin(t * g.sp + g.ph))) < g.h / 2) { gm |= 1 << gi; if (g.k === 'x') m *= g.v; else if (g.k === '+') m += g.v / 2; else m /= g.v; } }
     if (y <= 0) return { x, y: 0, m, hit: 0, pts };
-    if (Math.abs(x) > 26) return { x, y, m, hit: -1, pts };
+    if (Math.abs(x) > XMAX) return { x, y, m, hit: -1, pts };
+    const mc = midAt(x, y); if (mc && S.mid.g[mc.i][mc.j]) return { x, y, m, hit: 2, pts };
     const c = cellAt(x, y); if (c && c.s === foe && F.g[c.i][c.j]) return { x, y, m, hit: 1, pts };
   }
   return { x, y, m, hit: -1, pts };
@@ -330,9 +365,9 @@ function plan(S, s) {
   let k = 'ball';
   if (canUse(S, s, 'bomb') && r() < .55) k = 'bomb'; else if (canUse(S, s, 'arrow') && r() < .4) k = 'arrow';
   const A = AMMO[k], cand = [];
-  for (let a = .08; a < 1.36; a += .05) for (let v = 7; v <= 19; v += .4) {
+  for (let a = .08; a < 1.36; a += .05) for (let v = VMIN + 1; v <= VMAX; v += .5) {
     const p = probe(S, s, a, v, A.ng), d = Math.hypot(p.x - gc.x, p.y - gc.y);
-    const near = p.hit === 1 ? .35 + Math.exp(-d / 2.2) : p.hit === 0 && Math.sign(p.x) === sgn(foe) ? .1 : .01;
+    const near = p.hit === 1 ? .35 + Math.exp(-d / 2.2) : p.hit === 2 ? .03 : p.hit === 0 && Math.sign(p.x) === sgn(foe) ? .1 : .01;
     cand.push({ a, v, sc: (A.ng ? 1 : Math.pow(p.m, .85)) * near });
   }
   cand.sort((x, y) => y.sc - x.sc);
@@ -342,10 +377,10 @@ function plan(S, s) {
 // a stage's foe
 function foe(stage) {
   const names = ['잿빛 남작', '들개 기사단', '붉은 망루 영주', '늪지 백작', '서리 요새 성주', '사막 왕자', '흑철 후작', '폭풍 대공'];
-  return { barrel: Math.min(3, Math.floor((stage - 1) / 3)), dm: Math.min(1.7, .8 + .055 * (stage - 1)), wall: Math.floor((stage - 1) * .5), thick: stage >= 8 ? 3 : 2,
+  return { barrel: Math.min(5, Math.floor((stage - 1) / 3)), dm: Math.min(1.7, .8 + .055 * (stage - 1)), wall: Math.floor((stage - 1) * .5), thick: stage >= 8 ? 3 : 2,
     skill: Math.min(.8, .22 + .05 * stage), name: names[(stage - 1) % names.length] + (stage > names.length ? ' ' + (Math.floor((stage - 1) / names.length) + 1) + '세' : '') };
 }
-return { rng, volF, C, W, H, X0, G, CI, AMMO, AORDER, cx, cy, cellAt, create, step, fire, plan, probe, launch, gateY, gemHp, castleHp, gemCenter, shotsOf, canUse, foe };
+return { rng, volF, C, W, H, X0, G, CI, MW, MH, XMAX, VMIN, VMAX, mx, AMMO, AORDER, cx, cy, cellAt, create, step, fire, plan, probe, launch, gateY, gemHp, castleHp, gemCenter, shotsOf, canUse, foe };
 })();
 if (typeof module !== 'undefined') module.exports = BC;
 </script>
@@ -360,12 +395,12 @@ let SAVE = { stage: 1, gold: 0, best: 0, plays: 0, up: { barrel: 0, powder: 0, w
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { SAVE = Object.assign(SAVE, s); SAVE.up = Object.assign({ barrel: 0, powder: 0, wall: 0, scope: 0 }, s.up); } } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) {} };
 const UPS = {
-  barrel: { n: '포신', ic: '🔩', max: 3, cost: l => Math.round(120 * Math.pow(2.1, l)), d: l => `한 번에 ${1 + l}발 → ${2 + l}발` },
+  barrel: { n: '포신', ic: '🔩', max: 5, cost: l => Math.round(120 * Math.pow(2.1, l)), d: l => `한 번에 ${1 + l}발 → ${2 + l}발` },
   powder: { n: '화약', ic: '🧨', max: 99, cost: l => Math.round(50 * Math.pow(1.55, l)), d: l => `포탄 힘 +${l * 15}% → +${(l + 1) * 15}%` },
   wall:   { n: '성벽', ic: '🧱', max: 99, cost: l => Math.round(50 * Math.pow(1.5, l)), d: l => `성 체력 +${l * 10}% → +${(l + 1) * 10}%` },
   scope:  { n: '조준경', ic: '🔭', max: 4, cost: l => Math.round(40 * Math.pow(1.8, l)), d: l => `예상 궤적 ${scopeLen(l)}칸 → ${scopeLen(l + 1)}칸` },
 };
-const scopeLen = l => 14 + l * 7;
+const scopeLen = l => 18 + l * 9;
 
 // ---------- three / MGFX ----------
 const MOBILE = matchMedia('(pointer:coarse)').matches;
@@ -380,7 +415,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, 2, .5, 200);
 scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x4a7a9a, .95));
 const sun = new THREE.DirectionalLight(0xfff6e4, 1.35); sun.position.set(-14, 15, 10); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 14, bottom: -4, far: 60 }); sun.target.position.set(0, 4, 0); scene.add(sun, sun.target);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 14, bottom: -4, far: 60 }); sun.target.position.set(0, 4, 0); scene.add(sun, sun.target);
 const GLOW_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 MGFX.init({ renderer, scene, camera, host: view, glowTex: GLOW_TEX, mobile: MOBILE, low: () => !FX, post: () => FX, toon: () => LOOK.toon, exposure: 1, grade: { vig: .22, con: 1.08, sat: 1.18 }, bloom: { threshold: 1, strength: .55 } });
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
@@ -432,8 +467,9 @@ const ISL_IN = BC.X0 - .7, ISL_OUT = BC.X0 + W * C + .9;
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x7a7266, roughness: 1, flatShading: true });
 const foamT = canvasTex(256, 256, (g, N) => { const gr = g.createRadialGradient(N / 2, N / 2, N * .3, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.55, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N); });
 const FOAM = [];
-for (const s of [0, 1]) {
-  const cx = (s ? 1 : -1) * (ISL_IN + ISL_OUT) / 2, rx = (ISL_OUT - ISL_IN) / 2;
+const MID_R = BC.MW * C / 2 + .8;   // the mountain stands on a third rock in the middle
+for (const s of [0, 1, 2]) {
+  const cx = s === 2 ? 0 : (s ? 1 : -1) * (ISL_IN + ISL_OUT) / 2, rx = s === 2 ? MID_R : (ISL_OUT - ISL_IN) / 2;
   const geo = new THREE.CylinderGeometry(1, .72, 1, 14, 3), pos = geo.attributes.position;
   for (let k = 0; k < pos.count; k++) { const y = pos.getY(k); if (y < .49) { const j = .85 + hash(k, s) * .35; pos.setX(k, pos.getX(k) * j); pos.setZ(k, pos.getZ(k) * j); pos.setY(k, y + (hash(k, 9) - .5) * .25); } }
   geo.computeVertexNormals();
@@ -441,7 +477,7 @@ for (const s of [0, 1]) {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .12, 14), new THREE.MeshStandardMaterial({ color: 0x6aa84a, roughness: 1 })); cap.scale.set(rx * .98, 1, 2.55); cap.position.set(cx, -.05, 0); cap.receiveShadow = true; scene.add(cap);
   const foam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: foamT, transparent: true, depthWrite: false })); foam.rotation.x = -Math.PI / 2; foam.scale.set(rx * 2.9, 6.6, 1); foam.position.set(cx, SEA_Y + .02, 0); scene.add(foam); FOAM.push(foam);
 }
-const onIsland = x => Math.abs(x) > ISL_IN && Math.abs(x) < ISL_OUT;
+const onIsland = x => (Math.abs(x) > ISL_IN && Math.abs(x) < ISL_OUT) || Math.abs(x) < MID_R;
 // soft clouds drifting behind
 const cloudT = canvasTex(256, 128, (g, w, h) => { for (let k = 0; k < 14; k++) { const x = 40 + Math.random() * 176, y = 50 + Math.random() * 40, r = 22 + Math.random() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } });
 const CLOUDS = [];
@@ -484,6 +520,11 @@ const MATS = {
 const MESH = {};
 for (const m of [1, 2, 3]) { const im = new THREE.InstancedMesh(boxG, MATS[m], W * H * 2); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = true; im.receiveShadow = true; im.count = 0; im.frustumCulled = false; scene.add(im);
   im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(W * H * 2 * 3), 3); MESH[m] = im; }
+// the mountain: rough rock cells, deeper at the foot than at the summit, snow on the high ground
+const ROCK = bakeMaps(128, (x, y) => { const n = noise(x / 4, y / 4) * .45 + noise(x / 11, y / 11) * .35 + noise(x / 31, y / 31) * .2, crack = noise(x / 2, y / 9) > .93, b = crack ? .5 : .72 + n * .42; return [206 * b, 200 * b, 192 * b, crack ? 0 : n]; }, 2.4);
+MATS[4] = new THREE.MeshStandardMaterial({ map: ROCK.map, normalMap: ROCK.nrm, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 1 });
+{ const n = BC.MW * BC.MH, im = new THREE.InstancedMesh(new THREE.BoxGeometry(C, C, 1), MATS[4], n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = true; im.receiveShadow = true; im.count = 0; im.frustumCulled = false; scene.add(im);
+  im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); MESH[4] = im; }
 // inner back walls: darker dressed stone, lit by flickering torches
 const backT = STONE.map.clone(); backT.needsUpdate = true; backT.wrapS = backT.wrapT = THREE.RepeatWrapping; backT.repeat.set(W, 18);
 const backN = STONE.nrm.clone(); backN.needsUpdate = true; backN.wrapS = backN.wrapT = THREE.RepeatWrapping; backN.repeat.set(W, 18);
@@ -518,6 +559,14 @@ function syncBlocks(D) {
       if (t === 3) _c.setRGB(1, 1, 1).multiplyScalar(.45 + f * .55);
       else { (s ? _c.setRGB(1.02 + v, .93 + v, .88 + v) : _c.setRGB(.9 + v, .95 + v, 1.04 + v)); _c.multiplyScalar(.35 + .65 * f * f + (f < 1 ? 0 : .02)); }
       im.setColorAt(k, _c); } }
+  { const M = D.mid, im = MESH[4]; let k = 0;
+    for (let i = 0; i < BC.MW; i++) for (let j = 0; j < BC.MH; j++) { if (!M.g[i][j]) continue;
+      const zs = (1.5 + 1.7 * (1 - j / BC.MH)) * (.88 + hash(i * 3 + 1, j * 7 + 2) * .26);
+      _m.compose(_p.set(BC.mx(i), BC.cy(j), 0), _q.identity(), _s.set(1, 1, zs)); im.setMatrixAt(k, _m);
+      const f = M.hp[i][j] / M.hpMax[i][j], v = (hash(i + 40, j) - .5) * .14, snow = j >= 15 && (j + 2 >= BC.MH || !M.orig[i][j + 2]);
+      if (snow) _c.setRGB(1.22 + v, 1.25 + v, 1.32 + v); else if (j === 0) _c.setRGB(.5 + v, .62 + v, .42 + v); else _c.setRGB(.6 + v, .5 + v, .4 + v);
+      _c.multiplyScalar(.4 + .6 * f * f); im.setColorAt(k++, _c); }
+    _s.set(1, 1, 1); im.count = k; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   for (const t of [1, 2, 3]) { MESH[t].count = cnt[t]; MESH[t].instanceMatrix.needsUpdate = true; MESH[t].instanceColor.needsUpdate = true; }
   for (const F of FLAGS) { const g = D.side[F.s].g; F.g.visible = !!(g[0][21] || g[0][20]); }
   for (const s of [0, 1]) { const g = D.side[s].g; ROOFS[s].visible = !!(g[10][18] || g[11][18]); }
@@ -543,7 +592,7 @@ function updDeb(dt) {
       d.y = fl; d.vy *= -.25; d.vx *= .6; d.vz *= .6; d.wr *= .5; } }
     if (d.life <= 0) DEB.splice(i, 1); }
   for (const d of DEB) { _q.setFromEuler(_e.set(d.rx, d.ry, 0)); const f = Math.min(1, d.life * 2); _m.compose(_p.set(d.x, d.y, d.z), _q, _s.set(d.sx * f, d.sy * f, d.sz * f)); debMesh.setMatrixAt(k, _m);
-    _c.set(d.m === 2 ? 0xc08050 : d.m === 3 ? 0x8ae4ff : 0xe8e0d8); debMesh.setColorAt(k, _c); k++; }
+    _c.set(d.m === 2 ? 0xc08050 : d.m === 3 ? 0x8ae4ff : d.m === 4 ? 0xa89c8c : 0xe8e0d8); debMesh.setColorAt(k, _c); k++; }
   _s.set(1, 1, 1); debMesh.count = k; debMesh.instanceMatrix.needsUpdate = true; debMesh.instanceColor.needsUpdate = true;
 }
 
@@ -759,7 +808,7 @@ function battleUI() {
   $('meName').textContent = online() ? NET.names[0] + (ME === 0 ? ' (나)' : '') : '내 성';
   $('foeName').textContent = online() ? NET.names[1] + (ME === 1 ? ' (나)' : '') : FOE.name;
   const tip = $('tip'); tip.hidden = !online() && SAVE.plays > 3; tip.style.opacity = 1;
-  tip.innerHTML = ME ? '화면을 누른 채 뒤로(오른쪽 아래로) 끌어 조준하고, 놓으면 발사!<br>하늘의 ×관문을 지나면 포탄이 불어나요' : '화면을 누른 채 뒤로(왼쪽 아래로) 끌어 조준하고, 놓으면 발사!<br>하늘의 ×관문을 지나면 포탄이 불어나요';
+  tip.innerHTML = ME ? '화면을 누른 채 뒤로(오른쪽 아래로) 끌어 조준하고, 놓으면 발사!<br>하늘의 ×관문을 지나면 포탄이 불어나요<br>가운데 산은 넘겨 쏘거나, 부숴서 길을 낼 수 있어요' : '화면을 누른 채 뒤로(왼쪽 아래로) 끌어 조준하고, 놓으면 발사!<br>하늘의 ×관문을 지나면 포탄이 불어나요<br>가운데 산은 넘겨 쏘거나, 부숴서 길을 낼 수 있어요';
   audio(); renderAmmo();
 }
 function clearBattle() { S = null; DEB.length = 0; dotIM.count = 0; countTag.spr.visible = false; shellIM.count = haloIM.count = 0; TR.length = 0; }
@@ -779,12 +828,13 @@ $('ammo').addEventListener('click', e => {
 function banner(s) { const b = $('turn'), mine = s === ME; b.textContent = mine ? '내 차례 — 뒤로 끌어 조준!' : `${sideName(s)}의 차례`; b.className = mine ? 'me' : 'foe'; b.style.opacity = 1; clearTimeout(banner.h); banner.h = setTimeout(() => b.style.opacity = mine ? .85 : .75, 1400); }
 let lastBoom = 0, booms = 0, gateSnd = 0, breaks = 0, falls = 0, kick = 0, splashN = 0;
 const BOOMFL = [new THREE.Color(.5, .8, 1.4), new THREE.Color(1.4, .7, .3), new THREE.Color(2, 1.2, .5)], GEMFL = new THREE.Color(1.2, 2.6, 3.6);
+const EX = e => e.s === 2 ? BC.mx(e.i) : BC.cx(e.s, e.i);
 function handleEvents() {
   for (const e of S.ev) {
     if (e.t === 'break' || e.t === 'fall' || e.t === 'build') { blocksDirty = true; }
-    if (e.t === 'break') { const x = BC.cx(e.s, e.i), y = BC.cy(e.j); addDeb(x, y, e.m); if (breaks++ < 3) VX.burst(x, .4, y, 2, { color: 0x3a342c, speed: 1, up: .5, life: .8, size: .5, grav: .3, drag: 1.5 });
+    if (e.t === 'break') { const x = EX(e), y = BC.cy(e.j); addDeb(x, y, e.m); if (breaks++ < 3) VX.burst(x, .4, y, 2, { color: 0x3a342c, speed: 1, up: .5, life: .8, size: .5, grav: .3, drag: 1.5 });
       if (e.m === 3) { VX.burst(x, .5, y, 22, { color: [0x8ae4ff, 0xffffff], speed: 5, life: .8, size: .28 }); flashAt(x, y, 3, GEMFL, .3); tone(1200, .2, 'triangle', .04); tone(1600, .3, 'sine', .03, .05); VX.flash(e.s !== ME ? 'rgba(200,240,255,.28)' : 'rgba(255,60,40,.32)'); VX.shake(.35); } }
-    else if (e.t === 'fall') { addDeb(BC.cx(e.s, e.i), BC.cy(e.j), e.m, true); falls++; }
+    else if (e.t === 'fall') { addDeb(EX(e), BC.cy(e.j), e.m, true); falls++; }
     else if (e.t === 'build') VX.burst(BC.cx(e.s, e.i), 0, BC.cy(e.j), 3, { color: 0xffe08a, speed: 1, life: .5, size: .2 });
     else if (e.t === 'boom') {
       if (booms > 8) continue; booms++;
@@ -852,7 +902,7 @@ const myTurn = () => S && S.turn === ME && S.phase === 'aim' && !(online() && (N
 function aimFrom(e) {
   const dx = (drag.x - e.clientX) * (ME ? -1 : 1), dy = e.clientY - drag.y, len = Math.hypot(dx, dy), R = Math.min(innerWidth, innerHeight) * .42;
   let a = Math.atan2(dy, Math.max(dx, .001)); a = Math.max(.02, Math.min(1.45, a));
-  const t = Math.min(1, len / R); return { a, v: 6 + 13.5 * t, t, len };
+  const t = Math.min(1, len / R); return { a, v: BC.VMIN + (BC.VMAX - BC.VMIN) * t, t, len };
 }
 function showAim() {
   if (!AIM || !myTurn()) { dotIM.count = 0; $('aimInfo').hidden = true; return; }
@@ -901,7 +951,7 @@ function lobbyScene() { LS = BC.create({ stage: SAVE.stage, foe: BC.foe(SAVE.sta
 // Both phones run the same rules from the same seed with a fixed time step; only each shot (angle, power, weapon, gate clock) is sent.
 // After every turn the host sends its castle state; the guest compares and takes the host's if they ever drift apart.
 let ME = 0, NET = null, ACC = 0;
-const STEPDT = 1 / 60, TURN_SEC = 30, PFX = 'mugwagum-bombard-', NICK_KEY = 'mug-bombard-nick';
+const STEPDT = 1 / 60, TURN_SEC = 30, PFX = 'mugwagum-bombard3-', NICK_KEY = 'mug-bombard-nick';
 const OPP = () => 1 - ME, online = () => !!(NET && NET.started);
 const sideName = s => online() ? NET.names[s] : s ? (FOE ? FOE.name : '적') : '나';
 function loadPeer() { return window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../lib/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('peerjs')); document.head.appendChild(s); }); }
@@ -974,14 +1024,16 @@ function startNet() {
   NET.ping = setInterval(() => { if (NET !== N) return clearInterval(N.ping); netSend({ t: 'ping' }); if (!N.over && performance.now() - N.lastRx > 25000) netLost('상대의 응답이 없어요'); }, 2000);
 }
 // the host's state after each turn; the guest holds its own shot until it has checked against it
-function snapOf() { return { t: 'snap', round: S.round, turn: S.turn, sd: S.side.map(d => ({ g: d.g, hp: d.hp, cd: d.cd })) }; }
+function snapOf() { return { t: 'snap', round: S.round, turn: S.turn, sd: S.side.map(d => ({ g: d.g, hp: d.hp, cd: d.cd })), mid: { g: S.mid.g, hp: S.mid.hp } }; }
 function trySnap() {
   const m = NET && NET.snap; if (!m || !S) return;
   if (m.round < S.round || (m.round === S.round && m.turn < S.turn)) { NET.snap = null; return; }
   if (m.round !== S.round || m.turn !== S.turn || S.phase !== 'aim') return;
   NET.snap = null; NET.need = false;
-  if (JSON.stringify(snapOf().sd) !== JSON.stringify(m.sd)) {
+  const cur = snapOf();
+  if (JSON.stringify([cur.sd, cur.mid]) !== JSON.stringify([m.sd, m.mid])) {
     m.sd.forEach((d, s) => { const sd = S.side[s]; sd.g = d.g; sd.hp = d.hp; sd.cd = d.cd || {}; });
+    if (m.mid && m.mid.g && m.mid.hp) { S.mid.g = m.mid.g; S.mid.hp = m.mid.hp; }
     NET.fixes++; blocksDirty = true; console.info('[포격전] 방장 기준으로 성 상태를 맞췄어요', S.round, S.turn);
   }
   renderAmmo();
@@ -999,7 +1051,7 @@ function netTick(now) {
   if (S.phase !== 'aim') return;
   const left = TURN_SEC - (now - NET.turnT) / 1000;
   $('clock').textContent = `${S.round}턴 · ${Math.max(0, Math.ceil(left))}초`;
-  if (S.turn === ME && left <= 0 && !NET.need) { drag = null; AIM = null; const L = LAST || { a: .6, v: 12 }; if (doFire(ME, L.a, L.v, 'ball')) { toast('시간 초과 — 자동 발사', '#ffe08a'); handleEvents(); AMMO = 'ball'; renderAmmo(); } }
+  if (S.turn === ME && left <= 0 && !NET.need) { drag = null; AIM = null; const L = LAST || { a: .7, v: 17 }; if (doFire(ME, L.a, L.v, 'ball')) { toast('시간 초과 — 자동 발사', '#ffe08a'); handleEvents(); AMMO = 'ball'; renderAmmo(); } }
   else if (S.turn === OPP() && left < -25) netLost('상대의 응답이 없어요');
 }
 function netLost(msg) {
@@ -1029,8 +1081,8 @@ $('nBack').addEventListener('click', e => { e.preventDefault(); netClose(); $('n
 function resize() {
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2);
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); MGFX.resize(w, h, dpr);
-  // fit both castles (about 30 wide) and the gates (up to 13 high) into the frame
-  const vf = camera.fov * Math.PI / 180, needW = 29, needH = 17, dW = needW / 2 / (Math.tan(vf / 2) * camera.aspect), dH = needH / 2 / Math.tan(vf / 2), d = Math.max(dW, dH);
+  // fit both castles (about 35 wide) and the gates (up to 13 high) into the frame
+  const vf = camera.fov * Math.PI / 180, needW = 2 * (BC.X0 + W * C) + 3, needH = 17, dW = needW / 2 / (Math.tan(vf / 2) * camera.aspect), dH = needH / 2 / Math.tan(vf / 2), d = Math.max(dW, dH);
   CAMB.set(0, 8.4 + d * .055, d); camera.position.copy(CAMB); camera.lookAt(0, 6.9, 0); CAM_FOV = camera.fov;
 }
 let CAM_FOV = 34; const CAMB = new THREE.Vector3(), CAMF = new THREE.Vector3(), _cf = new THREE.Vector3();
@@ -1069,7 +1121,7 @@ function frame(now) {
 lobbyScene(); renderLobby(); requestAnimationFrame(frame);
 loadAssets().then(() => { READY = true; $('lb').hidden = true; ACTORS = [makeActor(0), makeActor(1)]; renderLobby(); if (ROOM.length === 4 && !NET) netBegin(false); })
   .catch(e => { console.error(e); $('go').textContent = '불러오기 실패 — 새로고침해 주세요'; });
-window.__B = { get S() { return S; }, get NET() { return NET; }, get ME() { return ME; }, netBegin, BC, SAVE: () => SAVE, startBattle, setS: v => { SAVE = v; save(); renderLobby(); }, aim: (a, v) => { AIM = { a, v, t: (v - 6) / 13.5, len: 99 }; }, fire: (a, v) => { AIM = { a, v, t: (v - 6) / 13.5, len: 99 }; drag = { id: -1 }; release({ pointerId: -1 }); } };
+window.__B = { get S() { return S; }, get NET() { return NET; }, get ME() { return ME; }, netBegin, BC, SAVE: () => SAVE, startBattle, setS: v => { SAVE = v; save(); renderLobby(); }, aim: (a, v) => { AIM = { a, v, t: (v - BC.VMIN) / (BC.VMAX - BC.VMIN), len: 99 }; }, fire: (a, v) => { AIM = { a, v, t: (v - BC.VMIN) / (BC.VMAX - BC.VMIN), len: 99 }; drag = { id: -1 }; release({ pointerId: -1 }); } };
 </script>
 </body>
 </html>
