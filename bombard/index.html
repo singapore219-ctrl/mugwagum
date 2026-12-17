@@ -377,7 +377,7 @@ function plan(S, s) {
 // a stage's foe
 function foe(stage) {
   const names = ['잿빛 남작', '들개 기사단', '붉은 망루 영주', '늪지 백작', '서리 요새 성주', '사막 왕자', '흑철 후작', '폭풍 대공'];
-  return { barrel: Math.min(5, Math.floor((stage - 1) / 3)), dm: Math.min(1.7, .8 + .055 * (stage - 1)), wall: Math.floor((stage - 1) * .5), thick: stage >= 8 ? 3 : 2,
+  return { barrel: Math.floor((stage - 1) / 3), dm: Math.min(1.7, .8 + .055 * (stage - 1)), wall: Math.floor((stage - 1) * .5), thick: stage >= 8 ? 3 : 2,
     skill: Math.min(.8, .22 + .05 * stage), name: names[(stage - 1) % names.length] + (stage > names.length ? ' ' + (Math.floor((stage - 1) / names.length) + 1) + '세' : '') };
 }
 return { rng, volF, C, W, H, X0, G, CI, MW, MH, XMAX, VMIN, VMAX, mx, AMMO, AORDER, cx, cy, cellAt, create, step, fire, plan, probe, launch, gateY, gemHp, castleHp, gemCenter, shotsOf, canUse, foe };
@@ -395,7 +395,7 @@ let SAVE = { stage: 1, gold: 0, best: 0, plays: 0, up: { barrel: 0, powder: 0, w
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { SAVE = Object.assign(SAVE, s); SAVE.up = Object.assign({ barrel: 0, powder: 0, wall: 0, scope: 0 }, s.up); } } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) {} };
 const UPS = {
-  barrel: { n: '포신', ic: '🔩', max: 5, cost: l => Math.round(120 * Math.pow(2.1, l)), d: l => `한 번에 ${1 + l}발 → ${2 + l}발` },
+  barrel: { n: '포신', ic: '🔩', max: 999, cost: l => Math.round(120 * Math.pow(1.45, l)), d: l => `한 번에 ${1 + l}발 → ${2 + l}발` },
   powder: { n: '화약', ic: '🧨', max: 99, cost: l => Math.round(50 * Math.pow(1.55, l)), d: l => `포탄 힘 +${l * 15}% → +${(l + 1) * 15}%` },
   wall:   { n: '성벽', ic: '🧱', max: 99, cost: l => Math.round(50 * Math.pow(1.5, l)), d: l => `성 체력 +${l * 10}% → +${(l + 1) * 10}%` },
   scope:  { n: '조준경', ic: '🔭', max: 4, cost: l => Math.round(40 * Math.pow(1.8, l)), d: l => `예상 궤적 ${scopeLen(l)}칸 → ${scopeLen(l + 1)}칸` },
@@ -421,7 +421,7 @@ MGFX.init({ renderer, scene, camera, host: view, glowTex: GLOW_TEX, mobile: MOBI
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; }
 function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
-const C = BC.C, W = BC.W, H = BC.H, DEPTH = 1.6;
+const C = BC.C, W = BC.W, H = BC.H, DEPTH = 1.6, _Z = new THREE.Vector3(0, 0, 1);
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 // ---------- sky, snowy ranges, a dark forest shore, the sea and two rock islands ----------
 scene.background = canvasTex(16, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2f8ce6'); gr.addColorStop(.45, '#6cbcf2'); gr.addColorStop(.75, '#b4e0f8'); gr.addColorStop(1, '#e4f4fb'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
@@ -520,11 +520,15 @@ const MATS = {
 const MESH = {};
 for (const m of [1, 2, 3]) { const im = new THREE.InstancedMesh(boxG, MATS[m], W * H * 2); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = true; im.receiveShadow = true; im.count = 0; im.frustumCulled = false; scene.add(im);
   im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(W * H * 2 * 3), 3); MESH[m] = im; }
-// the mountain: rough rock cells, deeper at the foot than at the summit, snow on the high ground
-const ROCK = bakeMaps(128, (x, y) => { const n = noise(x / 4, y / 4) * .45 + noise(x / 11, y / 11) * .35 + noise(x / 31, y / 31) * .2, crack = noise(x / 2, y / 9) > .93, b = crack ? .5 : .72 + n * .42; return [206 * b, 200 * b, 192 * b, crack ? 0 : n]; }, 2.4);
-MATS[4] = new THREE.MeshStandardMaterial({ map: ROCK.map, normalMap: ROCK.nrm, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 1 });
-{ const n = BC.MW * BC.MH, im = new THREE.InstancedMesh(new THREE.BoxGeometry(C, C, 1), MATS[4], n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = true; im.receiveShadow = true; im.count = 0; im.frustumCulled = false; scene.add(im);
+// the mountain: overlapping craggy boulders (one per rock cell), deep at the foot and thin at the summit; grass low, snow high, firs on the slopes
+const cragG = (() => { const g = new THREE.IcosahedronGeometry(1, 1), q = g.attributes.position, seen = {};
+  for (let k = 0; k < q.count; k++) { const key = q.getX(k).toFixed(2) + q.getY(k).toFixed(2) + q.getZ(k).toFixed(2); if (!(key in seen)) seen[key] = .78 + hash(k, 5) * .44; const f = seen[key]; q.setXYZ(k, q.getX(k) * f, q.getY(k) * f, q.getZ(k) * f); }
+  g.computeVertexNormals(); return g; })();
+MATS[4] = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
+{ const n = BC.MW * BC.MH, im = new THREE.InstancedMesh(cragG, MATS[4], n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = true; im.receiveShadow = true; im.count = 0; im.frustumCulled = false; scene.add(im);
   im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); MESH[4] = im; }
+const firG = (() => { const a = new THREE.ConeGeometry(.2, .5, 6); a.translate(0, .38, 0); const b = new THREE.ConeGeometry(.15, .4, 6); b.translate(0, .66, 0); const t = new THREE.CylinderGeometry(.035, .035, .16, 5); t.translate(0, .08, 0); return mergeGeos([a, b, t]); })();
+const firIM = new THREE.InstancedMesh(firG, new THREE.MeshStandardMaterial({ color: 0x2f6a44, roughness: 1, flatShading: true }), BC.MW * 6); firIM.castShadow = true; firIM.frustumCulled = false; firIM.count = 0; scene.add(firIM);
 // inner back walls: darker dressed stone, lit by flickering torches
 const backT = STONE.map.clone(); backT.needsUpdate = true; backT.wrapS = backT.wrapT = THREE.RepeatWrapping; backT.repeat.set(W, 18);
 const backN = STONE.nrm.clone(); backN.needsUpdate = true; backN.wrapS = backN.wrapT = THREE.RepeatWrapping; backN.repeat.set(W, 18);
@@ -559,14 +563,16 @@ function syncBlocks(D) {
       if (t === 3) _c.setRGB(1, 1, 1).multiplyScalar(.45 + f * .55);
       else { (s ? _c.setRGB(1.02 + v, .93 + v, .88 + v) : _c.setRGB(.9 + v, .95 + v, 1.04 + v)); _c.multiplyScalar(.35 + .65 * f * f + (f < 1 ? 0 : .02)); }
       im.setColorAt(k, _c); } }
-  { const M = D.mid, im = MESH[4]; let k = 0;
-    for (let i = 0; i < BC.MW; i++) for (let j = 0; j < BC.MH; j++) { if (!M.g[i][j]) continue;
-      const zs = (1.5 + 1.7 * (1 - j / BC.MH)) * (.88 + hash(i * 3 + 1, j * 7 + 2) * .26);
-      _m.compose(_p.set(BC.mx(i), BC.cy(j), 0), _q.identity(), _s.set(1, 1, zs)); im.setMatrixAt(k, _m);
-      const f = M.hp[i][j] / M.hpMax[i][j], v = (hash(i + 40, j) - .5) * .14, snow = j >= 15 && (j + 2 >= BC.MH || !M.orig[i][j + 2]);
-      if (snow) _c.setRGB(1.22 + v, 1.25 + v, 1.32 + v); else if (j === 0) _c.setRGB(.5 + v, .62 + v, .42 + v); else _c.setRGB(.6 + v, .5 + v, .4 + v);
-      _c.multiplyScalar(.4 + .6 * f * f); im.setColorAt(k++, _c); }
-    _s.set(1, 1, 1); im.count = k; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+  { const M = D.mid, im = MESH[4], MH = BC.MH; let k = 0, nf = 0;
+    for (let i = 0; i < BC.MW; i++) for (let j = 0; j < MH; j++) { if (!M.g[i][j]) continue;
+      const h1 = hash(i * 3 + 1, j * 7 + 2), h2 = hash(i + 40, j), h3 = hash(i * 5 + 9, j * 3 + 4);
+      const zs = (.95 + 1.35 * (1 - j / MH)) * (.85 + h1 * .3), r = C * (.72 + h3 * .22), top = j + 1 >= MH || !M.orig[i][j + 1];
+      _q.setFromAxisAngle(_Z, h2 * 6.283); _m.compose(_p.set(BC.mx(i) + (h1 - .5) * .12, BC.cy(j) + (h3 - .5) * .1, 0), _q, _s.set(r, r, zs)); im.setMatrixAt(k, _m);
+      const f = M.hp[i][j] / M.hpMax[i][j], v = (h2 - .5) * .12, snow = j >= 14 + Math.round(h1 * 2) && (j + 3 >= MH || !M.orig[i][j + 3]);
+      const w = v * .5; if (snow) _c.setRGB(.78 + w, .82 + w, .9 + w); else if (j < 2 || (top && j < 9)) _c.setRGB(.13 + w, .26 + w, .1 + w); else { const u = j / MH; _c.setRGB(.24 + u * .08 + w, .19 + u * .09 + w, .15 + u * .11 + w); }
+      _c.multiplyScalar(.45 + .55 * f * f); im.setColorAt(k++, _c);
+      if (top && j < 12 && h3 > .35 && nf < BC.MW * 6) for (const zz of [-.55, .5]) { if (hash(i + zz * 10, j) < .3 || nf >= BC.MW * 6) continue; const sc = .8 + hash(i, zz * 7 + j) * .6; _m.compose(_p.set(BC.mx(i) + (h2 - .5) * .3, BC.cy(j) + C * .3, zz * zs * .7), _q.identity(), _s.set(sc, sc, sc)); firIM.setMatrixAt(nf++, _m); } }
+    _s.set(1, 1, 1); im.count = k; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; firIM.count = nf; firIM.instanceMatrix.needsUpdate = true; }
   for (const t of [1, 2, 3]) { MESH[t].count = cnt[t]; MESH[t].instanceMatrix.needsUpdate = true; MESH[t].instanceColor.needsUpdate = true; }
   for (const F of FLAGS) { const g = D.side[F.s].g; F.g.visible = !!(g[0][21] || g[0][20]); }
   for (const s of [0, 1]) { const g = D.side[s].g; ROOFS[s].visible = !!(g[10][18] || g[11][18]); }
@@ -737,7 +743,6 @@ const trailIM = new THREE.InstancedMesh(trGeo, new THREE.ShaderMaterial({
 trailIM.frustumCulled = false; trailIM.count = 0; trailIM.renderOrder = 4; scene.add(trailIM);
 const TR = []; let trHead = 0;
 const SHCOL = [new THREE.Color(.2, .42, 1), new THREE.Color(1, .25, .16)], BOMBCOL = new THREE.Color(.25, .22, .22), FLAMECOL = new THREE.Color(1.6, .8, .25), BOMBHALO = new THREE.Color(1.2, .5, .1);
-const _Z = new THREE.Vector3(0, 0, 1);
 let frameN = 0;
 function syncShells(D, dt) {
   frameN++;
