@@ -158,7 +158,7 @@ const TECH = {
   crew: { n: '탐험대', ic: '🧭', g: 'land', need: 18, res: { gold: 1, food: 1 }, b: 160, p: 2.4, d: () => S.tech.crew ? `${crewT() < 1 ? '1초에 ' + (1 / crewT()).toFixed(1) + '칸' : crewT().toFixed(crewT() < 10 ? 1 : 0) + '초마다 한 칸'}까지 스스로 땅을 넓혀요` : '자원이 남으면 스스로 땅을 넓혀요' },
   troop: { n: '병사 모집', ic: '🛡️', g: 'army', res: { food: 1, wood: .5 }, b: 24, p: 2.7, d: () => `병사 ${fmt(troopN())}명이 함께 싸워요` },
   train: { n: '병사 훈련', ic: '🎯', g: 'army', res: { food: 1, gold: .5 }, b: 24, p: 2.7, d: () => `병사 공격·체력 +${pct(.2 * S.tech.train)}` },
-  wall: { n: '성벽', ic: '🧱', g: 'army', res: { stone: 1 }, b: 18, p: 2.3, d: () => `성벽 한 칸 내구도 ${fmt(wallMax())}` },
+  wall: { n: '성벽', ic: '🧱', g: 'army', res: { stone: 1 }, b: 18, p: 2.3, d: () => `성벽 내구도 ${fmt(wallMax())} · 땅이 ${Math.round(trampleTime())}초 버텨요` },
   sword: { n: '영웅의 검', ic: '⚔️', g: 'hero', res: { gold: 1 }, b: 16, p: 2.6, d: () => `공격력 ${fmt(heroAtk())}` },
   armor: { n: '영웅의 갑옷', ic: '🦺', g: 'hero', res: { gold: .5, stone: 1 }, b: 18, p: 2.6, d: () => `체력 ${fmt(heroMax())}` },
   glove: { n: '채집 장갑', ic: '🧤', g: 'hero', res: { gold: .5, food: 1 }, b: 20, p: 2.8, d: () => `직접 캘 때 +${pct(.2 * S.tech.glove)}` },
@@ -225,11 +225,11 @@ const emit = (t, o) => { if (api.live) { const e = o || {}; e.t = t; RT.ev.push(
 function blank(seed) {
   return { v: 1, seed: seed | 0, t: 0, res: { wood: 0, food: 0, stone: 0, gold: 0 }, n: 0, depth: 0, land: { wood: 0, food: 0, stone: 0, gold: 0 }, rank: 0,
     tech: Object.fromEntries(Object.keys(TECH).map(k => [k, 0])), bless: {}, pick: 0, paid: {}, dim: [], raid: 0, wins: 0, ease: 1, clock: 0, crewAcc: 0, crewOn: true, auto: false, autoBuy: false,
-    lairs: 0, kills: 0, hero: { x: 0, y: 2.6 }, goal: 0, last: 0, best: 0 };
+    lairs: 0, kills: 0, hero: { x: 0, y: 2.6 }, goal: 0, last: 0, best: 0, held: {} };
 }
 function fresh() {
   return { own: new Set(), edge: new Set(), dim: new Set(), tiles: new Map(), ev: [], foes: [], sol: [], shots: [], raid: null, lair: null, walls: new Map(),
-    h: { x: 0, y: 2.6, dx: 0, dy: 1, hp: 1, atk: 0, gat: 0, down: 0, hurt: 0, mv: 0, still: 0 }, joy: { x: 0, y: 0 }, solT: 0, uid: 1, home: null, bot: { t: 0, go: null, path: null }, pad: null, sinceHurt: 9, warpCd: 0 };
+    h: { x: 0, y: 2.6, dx: 0, dy: 1, hp: 1, atk: 0, gat: 0, down: 0, hurt: 0, mv: 0, still: 0 }, joy: { x: 0, y: 0 }, solT: 0, uid: 1, home: null, bot: { t: 0, go: null, path: null }, tr: new Map(), pad: null, sinceHurt: 9, warpCd: 0 };
 }
 function start(seed) { S = blank(seed == null ? (Math.random() * 1e9) | 0 : seed); RT = fresh(); own(0, 0, true); RT.h.hp = heroMax(); api.S = S; api.RT = RT; return S; }
 const has = (q, r) => RT.own.has(key(q, r));
@@ -258,6 +258,7 @@ function load(txt) {
   RT = fresh(); api.S = S; api.RT = RT; S.n = 0; S.land = { wood: 0, food: 0, stone: 0, gold: 0 }; const paid = S.paid;
   for (const row of rows.split(';')) { const [r, runs] = row.split(':'); const R = parseInt(r, 36); for (const u of runs.split(',')) { const [s, l] = u.split('.'); const q0 = parseInt(s, 36), L = parseInt(l, 36); for (let i = 0; i < L; i++) own(q0 + i, R, true); } }
   S.paid = paid; while (S.n >= rankNeed(S.rank + 1)) S.rank++;
+  for (const k in S.held) if (!S.dim.includes(+k)) delete S.held[k];
   for (const k of S.dim) if (RT.own.has(k)) { RT.dim.add(k); const [q, r] = unkey(k); addLand(q, r, -1); }
   RT.h.x = S.hero.x; RT.h.y = S.hero.y; { const [q, r] = hexAt(RT.h.x, RT.h.y); if (!has(q, r)) { RT.h.x = 0; RT.h.y = 2.6; } }
   RT.h.hp = heroMax(); return S;
@@ -320,22 +321,48 @@ function openLair(q, r) {
   spawnFoe(x, y, i.f, i.boss ? { lair: RT.lair, ty: 3, hp: 9, atk: 2.4, sz: 2.1, r: 2, sp: 2, d: i.d } : { lair: RT.lair, ty: 2, hp: 1.8, atk: 1.3, sz: 1.3, r: 1.4, d: i.d });
   emit('lair', { q, r, boss: i.boss });
 }
+/* ---------- land the fog takes: foes that nobody stops trample a tile, stay on it, and must be beaten to win it back ---------- */
+const canTrample = (q, r) => lit(q, r) && dist(q, r) >= 2;                       // the square and the ring around it are safe
+const trampleTime = () => 14 * (1 + .3 * Math.log(1 + S.tech.wall));   // a stronger fence also buys time on the land behind it
+const nightCap = () => Math.min(12, 3 + Math.floor(Math.sqrt(S.n) / 4));         // most tiles one night can take
+const dimCap = () => Math.min(40, Math.max(3, Math.floor(S.n * .08)));           // most tiles the fog can hold at once
+function takeTile(q, r, n, f) { const k = key(q, r); if (!canTrample(q, r) || RT.dim.size >= dimCap()) return false; RT.dim.add(k); addLand(q, r, -1); S.held[k] = [Math.max(2, Math.min(4, n)), +f.hp.toPrecision(5), +f.atk.toPrecision(5)]; RT.tr.delete(k); return true; }
+function settle(k) {   // the foes standing on a trampled tile stay there
+  const R = RT.raid, [q, r] = unkey(k); if (!R || R.lost.length >= nightCap()) return false; const on = RT.foes.filter(m => m.hp > 0 && !m.gone && !m.lair && m.ty !== 3 && key(...hexAt(m.x, m.y)) === k);
+  if (!takeTile(q, r, on.length, R.f)) return false; for (const m of on.slice(0, 4)) m.gone = 1;   // four stay, the rest move on to the next tile
+  R.lost.push([q, r]); emit('taken', { q, r }); return true;
+}
+function relight(k) { const [q, r] = unkey(k); RT.dim.delete(k); delete S.held[k]; addLand(q, r, 1); emit('relight', { q, r }); }
+const nestPower = k => { const e = S.held[k]; return e ? powOf({ hp: e[1], atk: e[2] }, e[0] - 1, false) : 0; };
+function openNest(q, r) {
+  const e = S.held[key(q, r)], f = { hp: e[1], atk: e[2] }, x = cx(q, r), y = cy(q, r); RT.lair = { q, r, nest: 1, t: 0, i: { d: dist(q, r), boss: false, n: e[0] - 1, f } };
+  for (let k = 0; k < e[0]; k++) { const a = k / e[0] * 6.283 + .7, c = k === 2; spawnFoe(x + Math.cos(a) * 1.7, y + Math.sin(a) * 1.7, f, { lair: RT.lair, ty: c ? 1 : 0, r: c ? 6 : 1.25, atk: c ? .7 : 1, d: dist(q, r) }); }
+  emit('nest', { q, r, n: e[0] });
+}
+/* a night while nobody is playing: walls and soldiers hold it, or a tile or two at the border is lost */
+const AWAY_NIGHT = 1800;
+function awayNight() {
+  const p = raidPlan(), x = myPower() * (1 + .12 * Math.log(1 + S.tech.wall)) / powOf(p.f, p.n, p.boss), hold = Math.random() < Math.min(.95, Math.max(.3, .55 + (x - 1) * .6)); let lost = 0;
+  if (!hold) { const E = [...RT.edge], want = Math.random() < .5 ? 1 : 2; for (let t = 0; t < 60 && lost < want; t++) { const [q, r] = unkey(E[Math.random() * E.length | 0]), v = DIR[Math.random() * 6 | 0]; if (takeTile(q + v[0], r + v[1], 2 + (Math.random() * 2 | 0), p.f)) lost++; } }
+  return { hold: hold || !lost, lost };
+}
 function startRaid() {
   const p = raidPlan(), h = RT.h, [hq, hr] = hexAt(h.x, h.y); if (RT.lair) { RT.lair = null; RT.foes.length = 0; }
   // the horde is drawn to the hero's lantern: it comes over the nearest border, or out of rifts when the border is far
-  const seen = new Set([key(hq, hr)]), qd = [[hq, hr, 0]], gates = [];
-  for (let i = 0; i < qd.length && gates.length < 3; i++) { const [q, r, dd] = qd[i]; if (dd > 2) break; for (let j = 0; j < 6; j++) { const a = q + DIR[j][0], b = r + DIR[j][1], k = key(a, b); if (seen.has(k)) continue; seen.add(k); if (has(a, b)) qd.push([a, b, dd + 1]); else if (kindOf(a, b) !== 'lair' && gates.length < 3) gates.push({ x: cx(a, b), y: cy(a, b), q: a, r: b }); } }
+  const seen = new Set([key(hq, hr)]), qd = [[hq, hr, 0]], cand = [], gates = []; RT.tr.clear();
+  for (let i = 0; i < qd.length; i++) { const [q, r, dd] = qd[i]; if (dd > 3) break; for (let j = 0; j < 6; j++) { const a = q + DIR[j][0], b = r + DIR[j][1], k = key(a, b); if (seen.has(k)) continue; seen.add(k); if (has(a, b)) qd.push([a, b, dd + 1]); else if (kindOf(a, b) !== 'lair') cand.push({ x: cx(a, b), y: cy(a, b), q: a, r: b }); } }
+  const ng = p.no < 3 ? 1 : p.no < 12 ? 2 : 3; if (cand.length) { gates.push(cand[0]); while (gates.length < Math.min(ng, cand.length)) { let b = null, bd = -1; for (const c of cand) { const d = Math.min(...gates.map(g => dist(g.q - c.q, g.r - c.r))); if (d <= 4 && d > bd) { bd = d; b = c; } } if (!b) break; gates.push(b); } }
   const rift = !gates.length; if (rift) for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; gates.push({ x: h.x + Math.cos(a) * 8, y: h.y + Math.sin(a) * 8 }); }
-  S.raid++; RT.raid = { ...p, left: p.n + (p.boss ? 1 : 0), spawned: 0, t: 0, next: 1.5, gates, rift, lv: raidLv() }; emit('raid', { no: p.no, n: p.n, boss: p.boss, gates });
+  S.raid++; RT.raid = { ...p, left: p.n + (p.boss ? 1 : 0), spawned: 0, t: 0, next: 1.5, lost: [], gates, rift, lv: raidLv() }; emit('raid', { no: p.no, n: p.n, boss: p.boss, gates });
 }
 function endRaid(win) {
-  const R = RT.raid; if (!R) return; RT.raid = null; RT.foes = RT.foes.filter(m => m.lair); RT.shots.length = 0; RT.walls.clear(); S.clock = 0; const lost = [];
-  if (win) { S.wins++; S.ease *= 1.05; const g = loot(R.lv, (R.boss ? 50 : 24) * Math.min(4, Math.max(1, Math.sqrt(S.ease)))); emit('raidEnd', { win: 1, g, no: R.no, boss: R.boss }); }
-  else { S.ease = Math.max(.35, S.ease * .8);
-    const [hq, hr] = hexAt(RT.h.x, RT.h.y), c = [];   // the fog swallows a few outer tiles; walking onto them lights them again
-    for (const [k] of RT.tiles) { const [q, r] = unkey(k); if (!lit(q, r) || dist(q, r) < 2) continue; if (DIR.some(v => !has(q + v[0], r + v[1]))) c.push([dist(q - hq, r - hr), k]); }
-    c.sort((a, b) => a[0] - b[0]); for (const [, k] of c.slice(0, 3)) { RT.dim.add(k); const [q, r] = unkey(k); addLand(q, r, -1); lost.push([q, r]); }
-    emit('raidEnd', { win: 0, lost, no: R.no }); }
+  const R = RT.raid; if (!R) return; for (const m of RT.foes) if (!m.lair && !m.gone && m.hp > 0 && m.ty !== 3) { const [q, r] = hexAt(m.x, m.y); if (canTrample(q, r)) settle(key(q, r)); }   // whoever is still inside at dawn stays
+  if (!win && R.lost.length < 2) { const [hq, hr] = hexAt(RT.h.x, RT.h.y), c = [];   // the hero fell: the nearest outer tiles go too
+    for (const [k] of RT.tiles) { const [q, r] = unkey(k); if (canTrample(q, r) && DIR.some(v => !has(q + v[0], r + v[1]))) c.push([dist(q - hq, r - hr), q, r]); }
+    c.sort((a, b) => a[0] - b[0]); for (const [, q, r] of c.slice(0, 2 - R.lost.length)) if (takeTile(q, r, 2, R.f)) R.lost.push([q, r]); }
+  RT.raid = null; RT.foes = RT.foes.filter(m => m.lair); RT.shots.length = 0; RT.walls.clear(); RT.tr.clear(); S.clock = 0; const lost = R.lost, L = lost.length;
+  if (win) { S.wins++; S.ease *= L ? (L > 2 ? .95 : 1) : 1.05; S.ease = Math.max(.35, S.ease); const g = loot(R.lv, (R.boss ? 50 : 24) * Math.min(4, Math.max(1, Math.sqrt(S.ease))) * Math.max(.4, 1 - .15 * L)); emit('raidEnd', { win: 1, g, no: R.no, boss: R.boss, lost }); }
+  else { S.ease = Math.max(.35, S.ease * .8); emit('raidEnd', { win: 0, lost, no: R.no }); }
 }
 function syncSol(dt) {   // soldiers come back on their own when it is quiet
   const want = Math.min(SHOW, troopN()), h = RT.h; RT.sol = RT.sol.filter(s => s.hp > 0);
@@ -361,10 +388,11 @@ function step(dt) {
   if (h.down <= 0 && !RT.raid) {
     if (ht.kind === 'lair' && !has(hq, hr)) { if (!RT.lair) openLair(hq, hr); }
     if (RT.lair) { const L = RT.lair; L.t += dt; const alive = RT.foes.some(m => m.lair === L && m.hp > 0);
-      if (!alive) { RT.lair = null; S.lairs++; own(L.q, L.r); const g = loot(L.i.d, L.i.boss ? 60 : 20); emit('lairWin', { q: L.q, r: L.r, g, boss: L.i.boss }); if (L.i.boss) { S.wait = (S.wait || 0) + 1; emit('ruin', { q: L.q, r: L.r }); } }
+      if (!alive && L.nest) { RT.lair = null; const k = key(L.q, L.r); if (RT.dim.has(k)) relight(k); const g = loot(L.i.d, 6); emit('nestWin', { q: L.q, r: L.r, g, left: RT.dim.size }); }
+      else if (!alive) { RT.lair = null; S.lairs++; own(L.q, L.r); const g = loot(L.i.d, L.i.boss ? 60 : 20); emit('lairWin', { q: L.q, r: L.r, g, boss: L.i.boss }); if (L.i.boss) { S.wait = (S.wait || 0) + 1; emit('ruin', { q: L.q, r: L.r }); } }
       else if (dist(hq - L.q, hr - L.r) >= 2) { RT.lair = null; RT.foes = RT.foes.filter(m => !m.lair); } } }
   /* relight swallowed land */
-  if (RT.dim.size && RT.dim.has(ht.k) && !RT.raid && h.down <= 0) { RT.dim.delete(ht.k); addLand(hq, hr, 1); emit('relight', { q: hq, r: hr }); }
+  if (RT.dim.size && RT.dim.has(ht.k) && !RT.raid && h.down <= 0) { if (!S.held[ht.k]) relight(ht.k); else if (!RT.lair) openNest(hq, hr); }
   /* hero swing: foes first, then trees and rocks */
   if (h.down <= 0) {
     const m = nearestFoe(h.x, h.y, 2.5);
@@ -392,13 +420,18 @@ function step(dt) {
   if (RT.raid) { const R = RT.raid; R.t += dt; R.next -= dt;
     if (R.spawned < R.n + (R.boss ? 1 : 0) && R.next <= 0) { const k = R.spawned++; R.next = Math.max(.12, 9 / R.n) * (k % 6 === 5 ? 3 : 1); const g = R.gates[k % R.gates.length], a = Math.random() * 6.28, x = g.x + Math.cos(a) * 1.5, y = g.y + Math.sin(a) * 1.5;
       if (k >= R.n) spawnFoe(x, y, R.f, { ty: 3, hp: 9, atk: 2.4, sz: 2.2, r: 2, sp: 1.9, d: R.lv }); else spawnFoe(x, y, R.f, k % 4 === 3 ? { ty: 1, r: 6, atk: .7, d: R.lv } : k % 7 === 6 ? { ty: 2, hp: 1.8, atk: 1.3, sz: 1.25, d: R.lv, sp: 2.2 } : { d: R.lv }); }
-    if (R.spawned >= R.n + (R.boss ? 1 : 0) && !RT.foes.some(m => m.hp > 0)) endRaid(true); else if (R.t > 95) endRaid(true); }
+    if (R.spawned >= R.n + (R.boss ? 1 : 0) && !RT.foes.some(m => m.hp > 0 && !m.gone)) endRaid(true); else if (R.t > 120) endRaid(true);
+    for (const [k, v] of RT.tr) if (v.t < S.t - .5) { v.v -= dt / 9; if (v.v <= 0) RT.tr.delete(k); } }
   /* foes */
   for (const m of RT.foes) {
-    if (m.hp <= 0) continue; m.hurt -= dt; m.cd -= dt; m.act -= dt; m.born += dt;
+    if (m.hp <= 0 || m.gone) continue; m.hurt -= dt; m.cd -= dt; m.act -= dt; m.born += dt;
     let tx = h, td = h.down > 0 ? 1e9 : Math.hypot(h.x - m.x, h.y - m.y); for (const s of RT.sol) { if (s.hp <= 0) continue; const d = Math.hypot(s.x - m.x, s.y - m.y); if (d < td - .6) { td = d; tx = s; } }
     if (td > 1e8) continue;
     if (m.lair && td > 9) { tx = { x: m.hx, y: m.hy }; if (Math.hypot(m.hx - m.x, m.hy - m.y) < .2) continue; }
+    /* inside the wall and nobody in the way: trample the land */
+    if (RT.raid && !m.lair && td > (m.ty === 1 ? 6.5 : 4.5) && RT.raid.lost.length < nightCap() && RT.dim.size < dimCap()) { const [a, b] = hexAt(m.x, m.y); if (has(a, b)) {
+      let g = null; if (canTrample(a, b)) g = [a, b]; else { let bd = 1e9; for (const v of DIR) { const q = a + v[0], r = b + v[1]; if (!canTrample(q, r)) continue; const d = Math.hypot(cx(q, r) - m.x, cy(q, r) - m.y); if (d < bd) { bd = d; g = [q, r]; } } }
+      if (g) { tx = { x: cx(...g), y: cy(...g) }; if (Math.hypot(tx.x - m.x, tx.y - m.y) < 2.2) { const k = key(...g); let e = RT.tr.get(k); if (!e) RT.tr.set(k, e = { v: 0, t: 0 }); if (e.t !== S.t) e.m = 0; e.v += dt * (m.ty === 3 ? 1.5 : e.m === 0 ? 1 : e.m < 4 ? .25 : 0) / trampleTime(); e.m++; e.t = S.t; m.mv = 0; if (m.act <= 0) { m.act = .5; emit('stomp', { x: m.x, y: m.y }); } if (e.v >= 1 && !settle(k)) e.v = 1; continue; } } } }
     const dx = tx.x - m.x, dy = tx.y - m.y, l = Math.hypot(dx, dy) || 1; m.dx = dx / l; m.dy = dy / l; m.mv = 0;
     // out in the fog nobody can follow, so casters only stop to shoot once they are at the wall (or inside), within reach
     const out = !m.lair && RT.raid && !RT.raid.rift && !has(...hexAt(m.x, m.y)), cast = () => { m.r = Math.max(1.6, m.r - .4); m.cd = 1.7; m.act = .5; RT.shots.push({ x: m.x, y: m.y, to: tx, v: m.atk, foe: 1, sp: 8, t: 0 }); };
@@ -415,7 +448,7 @@ function step(dt) {
   }
   for (let i = 0; i < RT.foes.length; i++) { const a = RT.foes[i]; for (let j = i + 1; j < RT.foes.length; j++) { const b = RT.foes[j], dx = b.x - a.x, dy = b.y - a.y, R = .5 * (a.sz + b.sz), d2 = dx * dx + dy * dy; if (d2 < R * R && d2 > 1e-6) { const d = Math.sqrt(d2), p = (R - d) / d * .42; a.x -= dx * p; a.y -= dy * p; b.x += dx * p; b.y += dy * p; } } }
   for (const m of RT.foes) { const dx = m.x - h.x, dy = m.y - h.y, d = Math.hypot(dx, dy), R = .6 + .42 * m.sz; if (d < R && d > .001) { m.x += dx / d * (R - d) * .5; m.y += dy / d * (R - d) * .5; } }
-  RT.foes = RT.foes.filter(m => m.hp > 0);
+  RT.foes = RT.foes.filter(m => m.hp > 0 && !m.gone);
   /* soldiers */
   syncSol(dt); const sm = solMax(), sa = solAtk(), ang = Math.atan2(h.dy, h.dx);
   for (const s of RT.sol) {
@@ -447,12 +480,12 @@ function crewStep(dt, live) {
   }
   return n;
 }
-/* time away: income at 60%, the crew keeps working, no night comes */
+/* time away: income at 60%, the crew keeps working, a night comes every half hour */
 const AWAY_CAP = 24 * 3600;
 function away(sec) {
-  sec = Math.min(AWAY_CAP, sec); if (sec < 60) return null; const r0 = { ...S.res }, n0 = S.n, N = Math.min(240, Math.ceil(sec / 20)), dt = sec / N; let tiles = 0; const made = {}; for (const k of RES) made[k] = 0;
-  for (let i = 0; i < N; i++) { for (const k of RES) { const v = income(k) * dt * .6; S.res[k] += v; made[k] += v; } tiles += crewStep(dt * .6, false); }
-  RT.crewT = null; return { sec, made, tiles: S.n - n0, r0 };
+  sec = Math.min(AWAY_CAP, sec); if (sec < 60) return null; const r0 = { ...S.res }, n0 = S.n, N = Math.min(240, Math.ceil(sec / 20)), dt = sec / N; let tiles = 0, nights = Math.min(16, Math.floor(sec / AWAY_NIGHT)), held = 0, lost = 0, nx = 0; if (S.n < 8) nights = 0; const made = {}; for (const k of RES) made[k] = 0;
+  for (let i = 0; i < N; i++) { for (const k of RES) { const v = income(k) * dt * .6; S.res[k] += v; made[k] += v; } tiles += crewStep(dt * .6, false); while (nx < nights && (i + 1) / N >= (nx + 1) / nights) { nx++; if (lost >= 6) { held++; continue; } const o = awayNight(); lost += o.lost; if (o.hold) { held++; const g = loot(raidLv(), 5); for (const k of RES) made[k] += g[k]; } } }
+  RT.crewT = null; return { sec, made, tiles: S.n - n0, r0, nights, held, lost };
 }
 
 /* ---------- shopping by itself ---------- */
@@ -478,13 +511,18 @@ function botStep(dt) {
   const B = RT.bot, h = RT.h; B.jx = B.jy = 0; if (h.down > 0) { B.go = null; return; }
   const foeN = nearestFoe(h.x, h.y, 14); B.t -= dt;
   const steer = (x, y, near) => { const dx = x - h.x, dy = y - h.y, l = Math.hypot(dx, dy); if (l < near) return true; B.jx = dx / l; B.jy = dy / l; return false; };
+  const step1 = p => { const [hq, hr] = hexAt(h.x, h.y), at = p.indexOf(key(hq, hr)); if (at < 0 || at === p.length - 1) return false; const [q, r] = unkey(p[at + 1]), i = DIR.findIndex(v => v[0] === q - hq && v[1] === r - hr); let tx = cx(hq, hr) + NRM[i][0] * (APO + .8), ty = cy(hq, hr) + NRM[i][1] * (APO + .8); if (!hq && !hr && h.x * NRM[i][0] + h.y * NRM[i][1] < 1) [tx, ty] = around(h, NRM[i]); steer(tx, ty, .1); return true; };
+  if (RT.raid && !(foeN && Math.hypot(foeN.x - h.x, foeN.y - h.y) < 7) && h.hp > heroMax() * .4) {   // run to where they broke in
+    B.go = null; B.d = (B.d || 0) - dt; if (B.d <= 0) { B.d = .4; const at = new Set(); for (const m of RT.foes) { const [q, r] = hexAt(m.x, m.y); if (has(q, r)) at.add(key(q, r)); } const R = at.size ? route(has, (q, r) => at.has(key(q, r)), 500) : null; B.def = R && R.path; }
+    if (B.def && step1(B.def)) return; }
   if (RT.raid) { B.go = null; if (foeN) { if (h.hp < heroMax() * .3) { const dx = h.x - foeN.x, dy = h.y - foeN.y, l = Math.hypot(dx, dy) || 1; if (l < 4) { B.jx = dx / l; B.jy = dy / l; } } else { const l = Math.hypot(foeN.x - h.x, foeN.y - h.y); if (l < (foeN.ty === 1 ? 12 : 7)) steer(foeN.x, foeN.y, 2); } } return; }
   if (RT.lair) { if (foeN) steer(foeN.x, foeN.y, 1.9); return; }
   if (S.wait > 0) takeBless(blessOpts()[0]);
   if (!B.go || B.t <= 0) { B.t = 14; B.go = null;
     const pow = myPower(), night = TU.day - S.clock;
     // 1) a tile we can pay for (or a lair we can beat) next to our land, nearest first but not needlessly far out
-    let best = null;
+    let best = null; const back = RT.dim.size && night > 25 && h.hp > heroMax() * .8 && RT.sol.length >= Math.min(SHOW, troopN()) * .7 ? route(has, (q, r) => { const k = key(q, r); return RT.dim.has(k) && nestPower(k) * 1.1 < pow; }) : null;
+    if (back) { B.go = { path: back.path, q: back.hit[0], r: back.hit[1], mode: 'back' }; return; }
     const lim = Math.max(4, Math.sqrt(S.n / 3) + 3), R = route(has, (q, r) => { for (let i = 0; i < 6; i++) { const a = q + DIR[i][0], b = r + DIR[i][1]; if (has(a, b) || dist(a, b) > lim) continue; if (kindOf(a, b) === 'lair') { if (night > 25 && lairPower(a, b) * 1.12 < pow && h.hp > heroMax() * .85 && RT.sol.length >= Math.min(SHOW, troopN()) * .8) return { lair: 1, a, b, i }; } else if (leftToPay(a, b)) return { a, b, i }; } return null; });
     if (R) best = { path: R.path, w: R.hit[2], q: R.hit[0], r: R.hit[1], mode: R.hit[2].lair ? 'lair' : 'claim' };
     else { // 2) gather whatever the cheapest next tile lacks the most
@@ -496,6 +534,7 @@ function botStep(dt) {
   const g = B.go, [hq, hr] = hexAt(h.x, h.y), at = g.path.indexOf(key(hq, hr)); if (at < 0) { B.go = null; return; }
   const last = at === g.path.length - 1;
   if (!last) { const [q, r] = unkey(g.path[at + 1]); const i = DIR.findIndex(v => v[0] === q - hq && v[1] === r - hr); const x0 = cx(hq, hr), y0 = cy(hq, hr); let tx = x0 + NRM[i][0] * (APO + .8), ty = y0 + NRM[i][1] * (APO + .8); if (!hq && !hr) { const dot = (h.x * NRM[i][0] + h.y * NRM[i][1]); if (dot < 1) [tx, ty] = around(h, NRM[i]); } steer(tx, ty, .1); return; }
+  if (g.mode === 'back') { if (!RT.dim.has(key(hq, hr))) B.go = null; return; }
   if (g.mode === 'gather') { let b = null, bd = 1e9; for (const n of tile(hq, hr).nodes) if (n.hp > 0 && n.kind === g.kind) { const d = Math.hypot(n.x - h.x, n.y - h.y); if (d < bd) { bd = d; b = n; } } if (!b) { B.go = null; return; } steer(b.x, b.y, 1.3); return; }
   const w = g.w; if (has(w.a, w.b)) { B.go = null; return; }
   const k = g.mode === 'lair' ? APO + 1.2 : APO - 1.05; let tx = cx(hq, hr) + NRM[w.i][0] * k, ty = cy(hq, hr) + NRM[w.i][1] * k;
@@ -525,7 +564,7 @@ function goal() {
 function goalStep() { const g = goal(); if (g.cur() < g.max()) return null; S.goal++; S.gm = 0; const v = loot(Math.max(0, raidLv()), g.big ? 30 : 10); emit('goal', { n: g.n, g: v }); return v; }
 
 const api = { live: false, HS, APO, DIR, NRM, RES, RN, KN, TECH, BLESS, BIOMES, TU, SHOW, S, RT, start, load, save, step, away, buy, planMany, cost, canPay, income, tile, tileCost, kindOf, biomeOf, regionName, region, bossLair, dist, key, unkey, cx, cy, hexAt, has, lit, walk, hash,
-  leftToPay, heroMax, heroAtk, solMax, solAtk, wallMax, troopN, popN, hands, crewT, speed, myPower, lairPower, lairInfo, raidPlan, raidLv, rankNeed, rankName, blessOpts, blAt, takeBless, warp, goal, goalStep, autoBuy, fmt, own, yieldAt, foe, powOf, startRaid, crewStep, crewPick, claimDone, houseOf, cornerAt, evict, nodeHp };
+  leftToPay, nestPower, takeTile, nightCap, dimCap, trampleTime, canTrample, awayNight, heroMax, heroAtk, solMax, solAtk, wallMax, troopN, popN, hands, crewT, speed, myPower, lairPower, lairInfo, raidPlan, raidLv, rankNeed, rankName, blessOpts, blAt, takeBless, warp, goal, goalStep, autoBuy, fmt, own, yieldAt, foe, powOf, startRaid, crewStep, crewPick, claimDone, houseOf, cornerAt, evict, nodeHp };
 return api;
 })();
 if (typeof module !== 'undefined') module.exports = PC;
@@ -610,7 +649,7 @@ vec3 landColor() {
   c *= 1. - .10 * smoothstep(4.05, 4.33, e);                                                  // a hint of the hex, no more
   c *= 1. - .24 * smoothstep(.42, .62, texture2D(uG, p * .0085 + vec2(uT * .0035, uT * .002)).g) * (1. - uNight);   // cloud shadows
   if (vInfo.y > 1.5) { float ve = smoothstep(.2, .02, texture2D(uG, p * .06).b); c = vec3(dot(c, vec3(.3, .6, .1))) * vec3(.36, .24, .62); gEm += vec3(.55, .10, 1.) * ve * (.24 + .25 * sin(uT * 2. + mid * 20.)); }   // a lair
-  else if (vInfo.y > 0.) { c = mix(c, vec3(dot(c, vec3(.3, .6, .1))) * vec3(.72, .62, .95), vInfo.y); gEm *= 1. - vInfo.y; }   // land the fog holds
+  else if (vInfo.y > 0.) { c = mix(c, vec3(dot(c, vec3(.3, .6, .1))) * vec3(.50, .32, .86), vInfo.y); gEm *= 1. - vInfo.y; gEm += vec3(.16, .04, .34) * smoothstep(.45, .8, sin(p.x * .9 + uT * .5 + sin(p.y * .7 - uT * .3) * 2.) * .5 + .5); }   // land the fog holds
   else if (vInfo.y < 0.) { float wv = length(vLoc) + vInfo.y * 7.; gEm += vec3(1.4, .85, .3) * smoothstep(.9, 0., abs(wv)) * (1. + vInfo.y) + vec3(.5, .34, .12) * smoothstep(0., -3., wv) * (1. + vInfo.y); }   // the light that runs over new land
   return c; }
 `;
@@ -783,7 +822,7 @@ const puffs = (() => {
       #include <tonemapping_fragment>
       #include <encodings_fragment>
     }` }), PUFF_CAP); m.frustumCulled = false; m.renderOrder = 5; scene.add(m);
-  let n = 0; return { put(x, y, z, s, a, ev = 0, gy = 0) { if (n >= PUFF_CAP || a <= .01) return; d.array.set([x, y, z, s], n * 4); m.geometry.attributes.aA.array.set([a, ev, gy], n * 3); n++; }, end() { m.count = n; d.updateRange.count = n * 4; a.updateRange.count = n * 3; d.needsUpdate = a.needsUpdate = true; n = 0; } };
+  let n = 0; return { put(x, y, z, s, a, ev = 0, gy = 0) { if (n >= PUFF_CAP - (ev ? 0 : 90) || a <= .01) return; d.array.set([x, y, z, s], n * 4); m.geometry.attributes.aA.array.set([a, ev, gy], n * 3); n++; }, end() { m.count = n; d.updateRange.count = n * 4; a.updateRange.count = n * 3; d.needsUpdate = a.needsUpdate = true; n = 0; } };
 })();
 /* ---------- signpost rings on the ground ---------- */
 const padMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { p: { value: 0 }, ok: { value: 1 }, t: U.uT, on: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -939,7 +978,10 @@ function drawLand(dt, T) {
       if (own && !dim && quiet && t.nodes.length && kd !== 'town' && PC.hash(q, r, 14) < hands * .95 && !an) for (let w = 0; w < (PC.hash(q, r, 15) < .35 ? 2 : 1); w++) { const per = 9, tt = T + h1 * 40 + w * 4.3, c = Math.floor(tt / per), u = tt / per - c, n = t.nodes.length, a = t.nodes[(c * 2 + w) % n], b = t.nodes[(c * 2 + 2 + w) % n], ox = .78, ax = a.x - O.x + ox, az = a.y - O.y + .35, bx = b.x - O.x + ox, bz = b.y - O.y + .35, cr = h1 < .5 ? CR.man : CR.man2; if (u < .68) cr.put(ax, y, az, -.8, -.3, 7 + Math.floor(tt * 5) % 4, 1); else { const m = (u - .68) / .32; cr.put(ax + (bx - ax) * m, y, az + (bz - az) * m, bx - ax, bz - az, 1 + Math.floor(tt * 8) % 6, 1); } }
       /* fog lapping at the border */
       if (edge && !lairOpen) { const lit = 1; for (let i = 0; i < 4; i++) { const a = h1 * 6.28 + i * 1.57 + T * .05; puffs.put(x + Math.cos(a) * 3.2, -1.05 + Math.sin(T * .5 + i * 2) * .2, z + Math.sin(a) * 2.9, 5.4, .5 * lit, 0, -1.7); } }
-      if (dim) for (let i = 0; i < 4; i++) { const a = i * 1.57 + T * .2; puffs.put(x + Math.cos(a) * 2.4, .4, z + Math.sin(a) * 2.2, 4.4, .42, .6); }
+      { const e = own && !dim && RT.tr.get(k); if (e) for (let i = 0; i < 5; i++) { const a = i * 1.257 - T * .5; puffs.put(x + Math.cos(a) * (3.4 - e.v * 1.4), .3, z + Math.sin(a) * (3.2 - e.v * 1.4), 2.6 + e.v * 2, .12 + e.v * .5, .7); } }
+      /* the foes who took this tile wait here */
+      if (dim && S.held[k] && !(RT.lair && RT.lair.q === q && RT.lair.r === r)) for (let i = 0; i < S.held[k][0]; i++) { const a = i / S.held[k][0] * 6.283 + .7, c = i === 2, px = x + Math.cos(a) * 1.7, pz = z + Math.sin(a) * 1.7, f = a + Math.sin(T * .6 + i * 2 + h1 * 6) * 1.2; CR['f' + (c ? 1 : 0)].put(px, 0, pz, Math.sin(f), Math.cos(f), 0, 1.26, 0, 0); RING.put(px, 0, pz, 1.25, c ? 0xf040ff : 0xff3040, .6); }
+      if (dim) { const open = RT.lair && RT.lair.q === q && RT.lair.r === r; for (let i = 0; i < 7; i++) { const a = i * .9 + T * .2, R = i ? 3 : 0; puffs.put(x + Math.cos(a) * R, 1.3, z + Math.sin(a) * R, 5, open ? .22 : .5, .75); } }
       if (an != null && an < 1.1 && kd !== 'lair') for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + h1, e = sm(an / 1.1); puffs.put(x + Math.cos(a) * (2.4 + e * 4.4), .7 + e * 1.6, z + Math.sin(a) * (2.4 + e * 4.4), 3 + e * 3, .85 * (1 - e), 0, -.6); }
     }
   }
@@ -1005,7 +1047,7 @@ function drawActors(dt, T) {
   for (let i = SPK.length - 1; i >= 0; i--) { const s = SPK[i]; s.a += dt; const u = s.a / s.life; if (u >= 1) { SPK.splice(i, 1); continue; } glow(s.x, s.y + s.up * u, s.z, s.s * (.6 + u * .6), s.col, (1 - u) * 1.5); }
   /* signposts around the tile the hero is on */
   const [hq, hr] = PC.hexAt(h.x, h.y); let n = 0; V.pads = [];
-  if (PC.has(hq, hr) && !RT.raid && h.down <= 0 && V.playing) for (let i = 0; i < 6; i++) { const q = hq + PC.DIR[i][0], r = hr + PC.DIR[i][1]; if (PC.has(q, r) || PC.kindOf(q, r) === 'lair') continue; const k = PC.key(q, r), c = PC.tileCost(q, r), ok = PC.leftToPay(q, r), m = PADS[n++], x = LX(PC.cx(hq, hr)) + PC.NRM[i][0] * (PC.APO - 1.05), z = LZ(PC.cy(hq, hr)) + PC.NRM[i][1] * (PC.APO - 1.05), on = RT.pad && RT.pad.q === q && RT.pad.r === r; m.visible = true; m.position.set(x, .05, z); m.scale.setScalar(on ? 1.12 : 1); m.material.uniforms.p.value = S.paid[k] || 0; m.material.uniforms.ok.value = ok ? 1 : 0; m.material.uniforms.on.value = on ? 1 : 0; V.pads.push({ x, z, c, ok, on, q, r, kd: PC.kindOf(q, r) }); }
+  if (PC.has(hq, hr) && !RT.raid && !RT.lair && h.down <= 0 && V.playing) for (let i = 0; i < 6; i++) { const q = hq + PC.DIR[i][0], r = hr + PC.DIR[i][1]; if (PC.has(q, r) || PC.kindOf(q, r) === 'lair') continue; const k = PC.key(q, r), c = PC.tileCost(q, r), ok = PC.leftToPay(q, r), m = PADS[n++], x = LX(PC.cx(hq, hr)) + PC.NRM[i][0] * (PC.APO - 1.05), z = LZ(PC.cy(hq, hr)) + PC.NRM[i][1] * (PC.APO - 1.05), on = RT.pad && RT.pad.q === q && RT.pad.r === r; m.visible = true; m.position.set(x, .05, z); m.scale.setScalar(on ? 1.12 : 1); m.material.uniforms.p.value = S.paid[k] || 0; m.material.uniforms.ok.value = ok ? 1 : 0; m.material.uniforms.on.value = on ? 1 : 0; V.pads.push({ x, z, c, ok, on, q, r, kd: PC.kindOf(q, r) }); }
   for (; n < 6; n++) PADS[n].visible = false;
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _l = new THREE.Matrix4();
@@ -1026,7 +1068,7 @@ const project = (x, y, z) => { _v.set(x, y, z).project(camera); return [(_v.x + 
 
 /* ================= PIONEER UI =================
    Input, HUD, panels, the big map, sounds, saving and the main loop. */
-const KEY = 'mug-pioneer-v1', VERSION = 'v1.1', fmt = PC.fmt;
+const KEY = 'mug-pioneer-v1', VERSION = 'v1.2', fmt = PC.fmt;
 const RIC = { wood: '🪵', food: '🌾', stone: '🪨', gold: '🪙' }, KIC = { wood: '🌲', food: '🌾', stone: '⛰️', gold: '💰', lair: '💀', ruin: '🏛️', town: '🏰' };
 const optGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, optSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 let muted = optGet('mug-pioneer-mute', '0') === '1', wiping = false;
@@ -1071,6 +1113,10 @@ function overlay(dt, T) {
   for (const m of RT.foes) if (m.hp < m.max && m.ty !== 3) bar(LX(m.x), 1.9 * m.sz, LZ(m.y), 26, m.hp / m.max, '#ff5a4a');
   for (const s of RT.sol) if (s.hp < PC.solMax() * .98) bar(LX(s.x), 1.85, LZ(s.y), 22, s.hp / PC.solMax(), '#6ab8ff');
   if ((h.hp < PC.heroMax() * .99 || RT.foes.length) && h.down <= 0) bar(LX(h.x), 2.35, LZ(h.y), 46, h.hp / PC.heroMax(), h.hp < PC.heroMax() * .35 ? '#ff5a4a' : '#7ae06a');
+  /* our land in trouble: a ring that fills while a tile is trampled, and who holds the lost ones */
+  for (const [k, e] of RT.tr) { if (e.v <= 0) continue; const [q, r] = PC.unkey(k), p = project(LX(PC.cx(q, r)), .5, LZ(PC.cy(q, r))), out = p[2] >= 1 || p[0] < 30 || p[0] > W - 30 || p[1] < 200 || p[1] > H - 130, x = clamp(p[0], 34, W - 34), y = clamp(p[1], 215, H - 145), R = out ? 16 : 23 * zs, b = 1 + Math.sin(T * 9) * .06;
+    g2.beginPath(); g2.arc(x, y, R * b, 0, 7); g2.fillStyle = 'rgba(40,16,62,.8)'; g2.fill(); g2.lineWidth = 5; g2.strokeStyle = 'rgba(255,255,255,.22)'; g2.stroke(); g2.beginPath(); g2.arc(x, y, R * b, -1.571, -1.571 + 6.283 * Math.min(1, e.v)); g2.strokeStyle = e.v > .6 ? '#ff4a5a' : '#c070ff'; g2.stroke(); const s = R * 1.15; g2.drawImage(icon('⚠️'), x - s / 2, y - s / 2, s, s); if (!out) text('짓밟는 중', x, y + R + 11, 12.5 * zs, '#ffc0d0'); }
+  if (!RT.raid) for (const t of VIEW.list) if (t.dim && !(RT.lair && RT.lair.q === t.q && RT.lair.r === t.r)) { const k = PC.key(t.q, t.r), e = S.held[k]; if (!e) continue; const p = project(t.x, 2.6, t.z); if (p[0] < -30 || p[0] > W + 30 || p[1] < 60 || p[1] > H) continue; const r = PC.myPower() / PC.nestPower(k), s = 23 * zs; g2.drawImage(icon('💀'), p[0] - s / 2, p[1] - s / 2, s, s); text(`빼앗긴 땅 · 적 ${e[0]}`, p[0], p[1] + s * .85, 12 * zs, '#e0c0ff'); text(r >= 1.25 ? '이길 만해요' : r >= .9 ? '비슷해요' : '아직 위험', p[0], p[1] + s * .85 + 14 * zs, 11 * zs, tint(r)); }
   /* foes outside the picture: a red arrow at the edge of the screen */
   { let n = 0; for (const m of RT.foes) { if (m.hp <= 0 || n > 5) continue; const p = project(LX(m.x), .8, LZ(m.y)); if (p[2] < 1 && p[0] > 6 && p[0] < W - 6 && p[1] > 60 && p[1] < H - 6) continue; const c = project(LX(h.x), .8, LZ(h.y)), a = p[2] < 1 ? Math.atan2(p[1] - c[1], p[0] - c[0]) : Math.atan2(m.y - h.y, m.x - h.x), x = clamp(c[0] + Math.cos(a) * W, 22, W - 22), y = clamp(c[1] + Math.sin(a) * W, 200, H - 130); n++; g2.save(); g2.translate(x, y); g2.rotate(a); g2.beginPath(); g2.moveTo(12, 0); g2.lineTo(-7, -9); g2.lineTo(-3, 0); g2.lineTo(-7, 9); g2.closePath(); g2.lineWidth = 3; g2.strokeStyle = 'rgba(30,6,10,.85)'; g2.stroke(); g2.fillStyle = m.ty === 1 ? '#ff7af0' : '#ff5a4a'; g2.fill(); g2.restore(); } }
   /* pointer to the goal */
@@ -1100,9 +1146,13 @@ function events() {
       case 'dmg': if (e.foe) { hitNum(e.id, x, 2.1 * (e.sz || 1), z, e.v, e.crit); sfx('hit', 60); spark(x + (Math.random() - .5) * .4, .9, z + .3, e.crit ? 2.8 : 1.7, e.crit ? 0xffb030 : 0xfff0c8, e.crit ? .2 : .13); if (Math.random() < .5) VX.burst(x, z, .9, e.crit ? 7 : 3, { color: e.crit ? [0xffc040, 0xfff0b0] : [0xffe8c0, 0xffffff], speed: e.crit ? 4.4 : 3, life: .3, size: .17 }); if (e.crit) VX.shake(.08); } else if (e.hero) { floater(x - 1.1, 1.7, z, '-' + fmt(e.v), '#ff7a62', 15); if (e.v > PC.heroMax() * .12) VX.shake(.25); } break;
       case 'kill': VX.burst(x, z, .8, e.sz > 1.5 ? 40 : 11, { color: [0x9a50e0, 0xd8a8ff, 0x5a3a8a], speed: e.sz > 1.5 ? 7 : 3.4, life: .6, size: .32 }); pickup(x, 1, z, 'gold'); VX.shockwave(x, z, 1.7 * (e.sz || 1), 0xc080ff, .32); spark(x, .8, z, 2.6, 0xd8a0ff, .22); spark(x, .8, z, 1.1, 0xb890ff, .85, 2.6); if (e.sz > 1.5) { VX.bigBoom(x, z, 3, 0xb060ff); VX.shake(.7); } break;
       case 'solDown': VX.burst(x, z, .8, 8, { color: [0x8ab8ff, 0xffffff], speed: 2.5, life: .4, size: .2 }); break;
-      case 'wall': VX.burst(x, z, .6, 5, { color: [0xb98652, 0xc8cad0], speed: 2.5, life: .4, size: .2 }); sfx('wall', 120); if (e.hp <= 0) { VX.chunks('rock', x, z, 6); VX.shake(.3); } break;
+      case 'wall': VX.burst(x, z, .6, 5, { color: [0xb98652, 0xc8cad0], speed: 2.5, life: .4, size: .2 }); sfx('wall', 120); if (e.hp <= 0) { VX.chunks('rock', x, z, 6); VX.shake(.3); if (RT.raid && V.brk !== PC.S.raid) { V.brk = PC.S.raid; toast('⚠️ 울타리가 뚫렸어요! 땅을 짓밟기 전에 막으세요'); } } break;
       case 'raid': banner(e.boss ? '거대한 안개 무리' : '밤이 왔어요', e.boss ? '우두머리가 앞장서요!' : `안개 무리 ${e.n}마리가 불빛을 보고 와요`, 'night'); sfx('raid'); closeSheet(); for (const g of e.gates) VX.shockwave(LX(g.x), LZ(g.y), 5, 0xa050ff, .9); break;
-      case 'raidEnd': if (e.win) { banner('아침이 밝았어요', '밤을 이겨냈어요 · ' + goods(e.g), 'rank'); sfx('win'); for (const k of PC.RES) for (let i = 0; i < 4; i++) pickup(LX(RT.h.x), 1, LZ(RT.h.y), k); } else { banner('안개에 밀렸어요', e.lost.length ? `바깥 땅 ${e.lost.length}칸이 안개에 덮였어요. 걸어가면 다시 밝아져요` : '다음 밤은 조금 약해져요', 'bad'); sfx('lose'); } saveNow(); break;
+      case 'raidEnd': if (e.win) { banner('아침이 밝았어요', e.lost.length ? `땅 ${e.lost.length}칸을 빼앗겼어요. 남은 적을 물리치면 되찾아요` : '밤을 이겨냈어요 · ' + goods(e.g), 'rank'); sfx('win'); for (const k of PC.RES) for (let i = 0; i < 4; i++) pickup(LX(RT.h.x), 1, LZ(RT.h.y), k); } else { banner('안개에 밀렸어요', e.lost.length ? `땅 ${e.lost.length}칸을 빼앗겼어요. 남은 적을 물리치면 되찾아요` : '다음 밤은 조금 약해져요', 'bad'); sfx('lose'); } saveNow(); break;
+      case 'stomp': VX.burst(x, z, .3, 3, { color: [0x6a4a9a, 0x8a7a5a], speed: 2, life: .45, size: .24 }); break;
+      case 'taken': VX.shockwave(tx, tz, 6, 0x9040ff, .7); VX.burst(tx, tz, .5, 16, { color: [0x5a3a9a, 0x8a60d0, 0x3a2a5a], speed: 4, life: .9, size: .4 }); if (near) { floater(tx, 1.8, tz, '땅을 빼앗겼어요!', '#d8a8ff', 17); VX.shake(.35); } else toast('🌫️ 땅 한 칸을 빼앗겼어요'); sfx('lose', 300); break;
+      case 'nest': banner('빼앗긴 땅', `남은 적 ${e.n}마리를 물리치면 되찾아요`, 'night'); sfx('raid'); break;
+      case 'nestWin': floater(tx, 2.2, tz, '땅을 되찾았어요!', '#ffe9a0', 19); if (e.left) toast(`🌫️ 빼앗긴 땅이 ${e.left}칸 남았어요`); sfx('win'); break;
       case 'lair': banner(e.boss ? '거대 소굴' : '안개 소굴', e.boss ? '우두머리가 지키고 있어요' : '모두 물리치면 우리 땅이 돼요', 'night'); sfx('raid'); break;
       case 'lairWin': banner('소굴을 정화했어요', goods(e.g), 'rank'); sfx('win'); VX.pillar(tx, tz, 0xc8a0ff, 9); VX.shockwave(tx, tz, 6, 0xe0c0ff, .8); for (const k of PC.RES) for (let i = 0; i < 4; i++) pickup(tx, 1, tz, k); break;
       case 'ruin': if (!PC.S.auto) setTimeout(blessModal, 900); break;
@@ -1127,7 +1177,7 @@ function hud(dt) {
   for (const k of PC.RES) { tx('v-' + k, fmt(S.res[k])); tx('i-' + k, '+' + fmt(PC.income(k)) + '/초'); }
   tx('rkN', PC.rankName(S.rank)); tx('rkC', `${fmt(S.n)}칸`); const a = PC.rankNeed(S.rank), b = PC.rankNeed(S.rank + 1); $('rkB').style.width = clamp((S.n - a) / (b - a), 0, 1) * 100 + '%';
   const boss = RT.foes.find(m => m.ty === 3), left = R ? R.n + (R.boss ? 1 : 0) - R.spawned + RT.foes.length : RT.lair ? RT.foes.length : 0;
-  $('clock').className = 'box ' + (R || RT.lair ? 'war' : S.clock > PC.TU.day - 22 ? 'soon' : ''); tx('ckT', R ? `🌙 ${R.no}번째 밤 · 남은 적 ${left}` : RT.lair ? `💀 소굴 · 남은 적 ${left}` : S.n < 4 ? '☀️ 평화로워요' : `${S.clock > PC.TU.day - 22 ? '🌆 곧 밤이 와요' : '☀️ 밤까지'} ${mmss(PC.TU.day - S.clock)}`);
+  $('clock').className = 'box ' + (R || RT.lair ? 'war' : S.clock > PC.TU.day - 22 ? 'soon' : ''); tx('ckT', R ? `🌙 ${R.no}번째 밤 · 남은 적 ${left}` : RT.lair ? `💀 ${RT.lair.nest ? '빼앗긴 땅' : '소굴'} · 남은 적 ${left}` : S.n < 4 ? '☀️ 평화로워요' : `${S.clock > PC.TU.day - 22 ? '🌆 곧 밤이 와요' : '☀️ 밤까지'} ${mmss(PC.TU.day - S.clock)}${RT.dim.size ? ` · 뺏긴 땅 ${RT.dim.size}` : ''}`);
   $('ckB').style.width = (boss ? boss.hp / boss.max : R ? left / (R.n + (R.boss ? 1 : 0)) : RT.lair ? left / (RT.lair.i.n + 1) : clamp(S.clock / PC.TU.day, 0, 1)) * 100 + '%';
   const g = PC.goal(); tx('goT', `${g.ic} ${g.n}`); tx('goN', `${fmt(Math.min(g.cur(), g.max()))}/${fmt(g.max())}`); $('goB').style.width = clamp(g.cur() / g.max(), 0, 1) * 100 + '%';
   let any = 0; for (const t in PC.TECH) if (!(PC.TECH[t].need > S.n) && PC.canPay(PC.cost(t))) any++; const d = $('dot'); d.hidden = !any; d.textContent = any;
@@ -1136,7 +1186,7 @@ function hud(dt) {
   if (sheet) sheetTick(); if ((V.mm = (V.mm || 0) - .15) <= 0) { V.mm = .6; mini(); }
 }
 function mini() { const c = $('mini'), g = c.getContext('2d'), n = c.width, h = PC.RT.h, s = n / 86, [hq, hr] = PC.hexAt(h.x, h.y); g.clearRect(0, 0, n, n); g.save(); g.beginPath(); g.arc(n / 2, n / 2, n / 2 - 1, 0, 7); g.clip(); g.fillStyle = '#aebfd2'; g.fillRect(0, 0, n, n);
-  for (let r = hr - 7; r <= hr + 7; r++) for (let q = hq - 10; q <= hq + 10; q++) { const x = (PC.cx(q, r) - h.x) * s + n / 2, y = (PC.cy(q, r) - h.y) * s + n / 2; if (x < -9 || y < -9 || x > n + 9 || y > n + 9) continue; const k = PC.key(q, r), o = PC.RT.own.has(k), e = !o && PC.RT.edge.has(k); if (!o && !e) continue; const kd = PC.kindOf(q, r); hexPath(g, x, y, 5 * s * .97); g.fillStyle = o ? (PC.RT.dim.has(k) ? '#6a5a8a' : LOOKB[PC.biomeOf(q, r)].css) : kd === 'lair' ? '#8a3a5a' : kd === 'ruin' ? '#4ab8d8' : 'rgba(255,255,255,.42)'; g.fill(); if (!q && !r) { g.fillStyle = '#ffb030'; g.beginPath(); g.arc(x, y, 4 * s, 0, 7); g.fill(); } }
+  for (let r = hr - 7; r <= hr + 7; r++) for (let q = hq - 10; q <= hq + 10; q++) { const x = (PC.cx(q, r) - h.x) * s + n / 2, y = (PC.cy(q, r) - h.y) * s + n / 2; if (x < -9 || y < -9 || x > n + 9 || y > n + 9) continue; const k = PC.key(q, r), o = PC.RT.own.has(k), e = !o && PC.RT.edge.has(k); if (!o && !e) continue; const kd = PC.kindOf(q, r); hexPath(g, x, y, 5 * s * .97); g.fillStyle = o ? (PC.RT.dim.has(k) ? '#7a3aa8' : PC.RT.tr.has(k) ? '#ff4a5a' : LOOKB[PC.biomeOf(q, r)].css) : kd === 'lair' ? '#8a3a5a' : kd === 'ruin' ? '#4ab8d8' : 'rgba(255,255,255,.42)'; g.fill(); if (!q && !r) { g.fillStyle = '#ffb030'; g.beginPath(); g.arc(x, y, 4 * s, 0, 7); g.fill(); } }
   g.fillStyle = '#fff'; g.strokeStyle = '#402010'; g.lineWidth = n / 50; g.beginPath(); g.arc(n / 2, n / 2, n / 26, 0, 7); g.stroke(); g.fill(); g.restore(); }
 function hexPath(g, x, y, s) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s); } g.closePath(); }
 /* ---------- upgrade sheet ---------- */
@@ -1158,7 +1208,7 @@ function sheetTick() { if (sheet === 'more' || !sheet) return; const S = PC.S; $
 /* ---------- windows ---------- */
 function modal(h) { $('modal').innerHTML = `<div class="card">${h}</div>`; $('modal').hidden = false; } const closeModal = () => { $('modal').hidden = true; };
 function blessModal() { const S = PC.S; if (!(S.wait > 0) || !V.playing || S.auto || !$('modal').hidden || PC.RT.raid) return; const o = PC.blessOpts(); modal(`<h2>옛 유적의 축복</h2><p>하나를 고르세요. 계속 쌓여요.</p><div class="bs">${o.map(k => { const b = PC.BLESS[k], n = S.bless[k] || 0; return `<button data-bless="${k}"><span>${b.ic}</span><b>${b.n}</b><small>${b.d}</small><i>+${Math.round((PC.blAt(k, n) - 1) * 100)}% → <u>+${Math.round((PC.blAt(k, n + 1) - 1) * 100)}%</u></i></button>`; }).join('')}</div>`); sfx('bless'); }
-function awayModal(a) { const H = Math.floor(a.sec / 3600), M = Math.floor(a.sec % 3600 / 60); modal(`<h2>다녀오셨어요?</h2><p>${H ? H + '시간 ' : ''}${M}분 동안 주민들이 일했어요.</p><div class="aw">${PC.RES.map(k => `<div>${RIC[k]}<b>+${fmt(a.made[k])}</b></div>`).join('')}</div>${a.tiles ? `<p class="big">🧭 탐험대가 땅을 <b>${a.tiles}칸</b> 넓혔어요!</p>` : ''}<button class="go" data-a="close">좋아요</button>`); }
+function awayModal(a) { const H = Math.floor(a.sec / 3600), M = Math.floor(a.sec % 3600 / 60); modal(`<h2>다녀오셨어요?</h2><p>${H ? H + '시간 ' : ''}${M}분 동안 주민들이 일했어요.</p><div class="aw">${PC.RES.map(k => `<div>${RIC[k]}<b>+${fmt(a.made[k])}</b></div>`).join('')}</div>${a.tiles ? `<p class="big">🧭 탐험대가 땅을 <b>${a.tiles}칸</b> 넓혔어요!</p>` : ''}${a.nights ? `<p class="big">🌙 밤이 <b>${a.nights}번</b> 왔고 ${a.lost ? `<b>${a.held}번</b> 막아냈어요.<br>땅 <b>${a.lost}칸</b>을 빼앗겼어요. 가서 적을 물리치면 되찾아요.` : '모두 막아냈어요!'}</p>` : ''}<button class="go" data-a="close">좋아요</button>`); }
 /* ---------- big map ---------- */
 const MP = { on: false, x: 0, y: 0, s: 6, sel: null };
 function openMap() { const h = PC.RT.h; MP.on = true; MP.sel = null; $('map').hidden = false; MP.x = h.x; MP.y = h.y; const fit = Math.min(innerWidth, innerHeight) / ((PC.S.depth + 2) * 17.5); MP.s = clamp(fit, .35, 7); if (MP.s < 1.4) { MP.x = MP.y = 0; } closeSheet(); drawMap(); } function closeMap() { MP.on = false; $('map').hidden = true; }
@@ -1167,7 +1217,7 @@ function drawMap() {
   const gr = g.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, Math.max(W, H) * .7); gr.addColorStop(0, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(40,60,100,.35)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); const X = x => (x - MP.x) * s + W / 2, Y = y => (y - MP.y) * s + H / 2, RT = PC.RT, R = 5 * s, tiny = R < 2.6;
   const each = (set, fn) => { for (const k of set) { const [q, r] = PC.unkey(k), x = X(PC.cx(q, r)), y = Y(PC.cy(q, r)); if (x < -R * 2 || y < -R * 2 || x > W + R * 2 || y > H + R * 2) continue; fn(q, r, x, y, k); } };
   if (!tiny) { g.fillStyle = 'rgba(40,50,80,.35)'; each(RT.own, (q, r, x, y) => { hexPath(g, x, y + R * .3, R * 1.06); g.fill(); }); }
-  each(RT.own, (q, r, x, y, k) => { g.fillStyle = RT.dim.has(k) ? '#5c4c80' : LOOKB[PC.biomeOf(q, r)].css; if (tiny) g.fillRect(x - R * .9, y - R * .8, R * 1.8 + .5, R * 1.6 + .5); else { hexPath(g, x, y, R * 1.01); g.fill(); if (R > 13 && (q || r)) { g.globalAlpha = .8; const z = R * .85; g.drawImage(icon(KIC[PC.kindOf(q, r)] === '💀' ? '🏡' : KIC[PC.kindOf(q, r)]), x - z / 2, y - z / 2, z, z); g.globalAlpha = 1; } } });
+  each(RT.own, (q, r, x, y, k) => { g.fillStyle = RT.dim.has(k) ? '#7a3aa8' : LOOKB[PC.biomeOf(q, r)].css; if (tiny) g.fillRect(x - R * .9, y - R * .8, R * 1.8 + .5, R * 1.6 + .5); else { hexPath(g, x, y, R * 1.01); g.fill(); if (R > 13 && (q || r)) { g.globalAlpha = .8; const z = R * .85; g.drawImage(icon(KIC[PC.kindOf(q, r)] === '💀' ? '🏡' : KIC[PC.kindOf(q, r)]), x - z / 2, y - z / 2, z, z); g.globalAlpha = 1; } } });
   if (!tiny) each(RT.edge, (q, r, x, y) => { const kd = PC.kindOf(q, r); g.fillStyle = kd === 'lair' ? 'rgba(120,40,80,.75)' : kd === 'ruin' ? 'rgba(60,180,220,.7)' : 'rgba(255,255,255,.3)'; hexPath(g, x, y, R * .93); g.fill(); if (R > 9) { const z = R * (kd === 'lair' || kd === 'ruin' ? 1.05 : .8); g.globalAlpha = kd === 'lair' || kd === 'ruin' ? 1 : .6; g.drawImage(icon(KIC[kd]), x - z / 2, y - z / 2, z, z); g.globalAlpha = 1; } });
   { const z = Math.max(20, R * 1.3); g.drawImage(icon('🏰'), X(0) - z / 2, Y(0) - z / 2, z, z); } const hx = X(RT.h.x), hy = Y(RT.h.y); g.beginPath(); g.arc(hx, hy, 8, 0, 7); g.fillStyle = '#ff6a2a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke();
   if (MP.sel) { hexPath(g, X(PC.cx(...MP.sel)), Y(PC.cy(...MP.sel)), Math.max(R, 9)); g.lineWidth = 3; g.strokeStyle = '#ffe070'; g.stroke(); }
