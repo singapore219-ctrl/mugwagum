@@ -36,6 +36,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;paddin
 #miniB{position:absolute;right:8px;top:calc(var(--top) + 53px);width:86px;height:86px;border-radius:50%;border:3px solid #fff0cc;box-shadow:0 3px 10px rgba(40,24,10,.45);overflow:hidden}#mini{width:100%;height:100%;display:block}
 #away{position:absolute;right:8px;top:calc(var(--top) + 146px);display:block}
 .pillb{padding:6px 11px;border-radius:14px;background:rgba(48,32,20,.8);color:#ffe9bc;font-weight:700;font-size:12px;min-height:32px}
+#bWar{position:absolute;left:10px;bottom:calc(var(--bot) + 14px);width:76px;min-height:70px;padding:6px 4px;border-radius:20px;background:linear-gradient(#8ac0ff,#3f6fe0);box-shadow:0 5px 0 #223f96,0 8px 16px rgba(20,24,60,.4);color:#fff;font:400 14px var(--ttl);line-height:1.1}#bWar span{display:block;font-size:27px;line-height:1.15}#bWar small{display:block;font:700 11px 'Noto Sans KR';margin-top:2px}#bWar.wait{background:linear-gradient(#b8c0d0,#8a94aa);box-shadow:0 5px 0 #5c6478}#bWar.new{animation:pw 1.1s infinite}@keyframes pw{50%{transform:scale(1.07)}}
+#war{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--top) + 52px);width:min(calc(100% - 16px),460px);padding:7px 10px 8px;border-radius:16px;background:rgba(26,20,48,.84);color:#fff;font-weight:700;font-size:12px;box-shadow:inset 0 0 0 1.5px rgba(200,190,255,.3)}#war .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px}#war b{font:400 16px var(--ttl);color:#e8c8ff}#war #wT{font:400 18px var(--ttl);color:#ffe08a}
+#wBar{position:relative;height:24px;margin:5px 0;border-radius:12px;overflow:hidden;background:linear-gradient(#b04ae0,#6a1f98)}#wBar i{position:absolute;left:0;top:0;bottom:0;width:50%;background:linear-gradient(#62b4ff,#1f5fe0);border-right:3px solid #fff;transition:width .25s}#wBar em{position:absolute;top:0;font:400 16px/24px var(--ttl);font-style:normal;text-shadow:0 1px 3px #000}#wA{left:10px}#wB{right:10px}#wOff{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + 14px)}
+#hud.war .left,#hud.war #miniB,#hud.war #away,#hud.war #bBless,#hud.war #bMap,#hud.war #bUp,#hud.war #bWar{display:none}
+.wt{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:4px 0 10px}.wt div{padding:9px 4px;border-radius:14px;background:#fffaf0;font-size:12px;font-weight:700;color:var(--dim)}.wt b{display:block;font:400 19px var(--ttl);color:var(--ink)}
 #bBless{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + 104px);padding:10px 18px;border-radius:18px;background:linear-gradient(#8fe8ff,#3aa8d8);color:#0c3448;font:400 17px var(--ttl);box-shadow:0 4px 0 #1f6f94,0 0 20px rgba(120,220,255,.7);animation:pl 1.1s infinite}@keyframes pl{50%{transform:translateX(-50%) scale(1.05)}}
 .btns{position:absolute;right:10px;bottom:calc(var(--bot) + 14px);display:flex;gap:9px;align-items:flex-end}
 .btns button{position:relative;width:62px;height:62px;border-radius:20px;background:linear-gradient(#fff6de,#f2d398);box-shadow:0 4px 0 #b98a48,0 7px 14px rgba(40,24,10,.35);font:400 13px var(--ttl);line-height:1.1;color:#5a3818}.btns button span{display:block;font-size:24px;line-height:1.15}.btns button:active{transform:translateY(3px);box-shadow:0 1px 0 #b98a48}
@@ -73,6 +78,8 @@ label{display:flex;gap:6px;align-items:center;cursor:pointer}input[type=checkbox
   <div class="left"><div class="box"><div class="r"><b id="rkN"></b><span id="rkC"></span></div><div class="bar"><i id="rkB"></i></div></div><div class="box" id="clock"><span id="ckT"></span><div class="bar"><i id="ckB"></i></div></div><div class="box"><div class="r"><span id="goT"></span><span id="goN"></span></div><div class="bar"><i id="goB"></i></div></div></div>
   <button id="miniB" aria-label="지도 열기"><canvas id="mini" width="172" height="172"></canvas></button><div id="away"><button id="awayB" class="pillb">🏰 광장으로</button></div>
   <button id="bBless">🏛️ 축복 고르기 <span id="bwN"></span></button>
+  <button id="bWar" hidden><span>⚔️</span>안개 대전<small id="bwT"></small></button>
+  <div id="war" hidden><div class="r"><b id="wN"></b><span id="wT"></span></div><div id="wBar"><i id="wF"></i><em id="wA"></em><em id="wB"></em></div><div class="r"><span id="wU"></span><span id="wE"></span></div></div><button id="wOff" class="pillb" hidden>🏳️ 물러나기</button>
   <div class="btns"><button id="bAuto"><span>🤖</span>자동</button><button id="bMap"><span>🗺️</span>지도</button><button id="bUp"><span>⬆️</span>강화<i id="dot" hidden></i></button></div>
   <div id="downB" hidden><span id="downT"></span></div>
 </div>
@@ -225,10 +232,10 @@ const emit = (t, o) => { if (api.live) { const e = o || {}; e.t = t; RT.ev.push(
 function blank(seed) {
   return { v: 1, seed: seed | 0, t: 0, res: { wood: 0, food: 0, stone: 0, gold: 0 }, n: 0, depth: 0, land: { wood: 0, food: 0, stone: 0, gold: 0 }, rank: 0,
     tech: Object.fromEntries(Object.keys(TECH).map(k => [k, 0])), bless: {}, pick: 0, paid: {}, dim: [], raid: 0, wins: 0, ease: 1, clock: 0, crewAcc: 0, crewOn: true, auto: false, autoBuy: false,
-    lairs: 0, kills: 0, hero: { x: 0, y: 2.6 }, goal: 0, last: 0, best: 0, held: {} };
+    lairs: 0, kills: 0, hero: { x: 0, y: 2.6 }, goal: 0, last: 0, best: 0, held: {}, war: { lv: 0, win: 0, n: 0, next: 0 } };
 }
 function fresh() {
-  return { own: new Set(), edge: new Set(), dim: new Set(), tiles: new Map(), ev: [], foes: [], sol: [], shots: [], raid: null, lair: null, walls: new Map(),
+  return { own: new Set(), edge: new Set(), dim: new Set(), tiles: new Map(), ev: [], foes: [], sol: [], shots: [], raid: null, war: null, lair: null, walls: new Map(),
     h: { x: 0, y: 2.6, dx: 0, dy: 1, hp: 1, atk: 0, gat: 0, down: 0, hurt: 0, mv: 0, still: 0 }, joy: { x: 0, y: 0 }, solT: 0, uid: 1, home: null, bot: { t: 0, go: null, path: null }, tr: new Map(), pad: null, sinceHurt: 9, warpCd: 0 };
 }
 function start(seed) { S = blank(seed == null ? (Math.random() * 1e9) | 0 : seed); RT = fresh(); own(0, 0, true); RT.h.hp = heroMax(); api.S = S; api.RT = RT; return S; }
@@ -252,7 +259,7 @@ function pack() {
   const out = []; for (const [r, qs] of rows) { qs.sort((a, b) => a - b); const runs = []; let s = qs[0], p = s; for (let i = 1; i <= qs.length; i++) { if (qs[i] === p + 1) { p++; continue; } runs.push(s.toString(36) + '.' + (p - s + 1).toString(36)); s = p = qs[i]; } out.push(r.toString(36) + ':' + runs.join(',')); }
   return out.join(';');
 }
-function save(now) { S.last = now || Date.now(); S.hero.x = RT.h.x; S.hero.y = RT.h.y; S.dim = [...RT.dim]; return JSON.stringify({ ...S, own: pack() }); }
+function save(now) { S.last = now || Date.now(); S.hero.x = RT.war ? RT.war.back[0] : RT.h.x; S.hero.y = RT.war ? RT.war.back[1] : RT.h.y; S.dim = [...RT.dim]; return JSON.stringify({ ...S, own: pack() }); }
 function load(txt) {
   const o = JSON.parse(txt), rows = o.own; delete o.own; const b = blank(o.seed); S = { ...b, ...o, tech: { ...b.tech, ...o.tech }, res: { ...b.res, ...o.res } };
   RT = fresh(); api.S = S; api.RT = RT; S.n = 0; S.land = { wood: 0, food: 0, stone: 0, gold: 0 }; const paid = S.paid;
@@ -296,7 +303,7 @@ function gain(k, v) { S.res[k] += v; }
 // what a won lair or raid pays: worth some seconds of income, plus a floor by distance
 function loot(d, sec) { const g = {}; for (const k of RES) g[k] = Math.ceil((k === 'gold' ? 2 : 1) * (sec * .12 * yieldAt(d) * (1 + S.rank * .2) + sec * income(k))); for (const k in g) gain(k, g[k]); return g; }
 function claimDone(q, r) { own(q, r); const kd = kindOf(q, r); if (kd === 'ruin') { S.wait = (S.wait || 0) + 1; emit('ruin', { q, r }); } }
-function warp(q, r) { if (!has(q, r) || RT.h.down > 0 || RT.raid || RT.warpCd > 0) return false; const h = RT.h; h.x = cx(q, r); h.y = cy(q, r) + (q || r ? 0 : 2.6); RT.warpCd = 1.5; RT.lair = null; RT.foes.length = 0; RT.shots.length = 0; RT.bot.go = null; for (const s of RT.sol) { s.x = h.x + (Math.random() - .5) * 2; s.y = h.y + (Math.random() - .5) * 2; } emit('warp'); evict(); return true; }
+function warp(q, r) { if (!has(q, r) || RT.h.down > 0 || RT.raid || RT.war || RT.warpCd > 0) return false; const h = RT.h; h.x = cx(q, r); h.y = cy(q, r) + (q || r ? 0 : 2.6); RT.warpCd = 1.5; RT.lair = null; RT.foes.length = 0; RT.shots.length = 0; RT.bot.go = null; for (const s of RT.sol) { s.x = h.x + (Math.random() - .5) * 2; s.y = h.y + (Math.random() - .5) * 2; } emit('warp'); evict(); return true; }
 
 /* ---------- movement: slide along the border of the land ---------- */
 function keepIn(o, pad, can) {
@@ -370,10 +377,105 @@ function syncSol(dt) {   // soldiers come back on their own when it is quiet
 }
 const SLOTPOS = Array.from({ length: SHOW }, (_, i) => { const ring = i < 6 ? 0 : 1, n = ring ? 12 : 6, j = ring ? i - 6 : i, a = j / n * 6.283 + ring * .26; return [Math.cos(a) * (1.7 + ring * 1.1), Math.sin(a) * (1.7 + ring * 1.1)]; });
 
+/* ================= 안개 대전: two hosts on one field =================
+   The field is real land: five tiles wide, our last three rows to the south and six rows of fog land to the north.
+   Soldiers are single agents that walk up their lane and fight whoever is in front of them; the ground remembers who
+   walked over it last (W.c, 1 = ours, 0 = theirs), and camps change hands with the ground they stand on. */
+const WC = 2, WAR_N = 40, WAR_T = 200, WMAX = 160;
+const WT = { hp: 20, sp: 2.6, main: .18, camp: .8, fort: 2500, base: 1800, home: .75, hdmg: 11, start: 100, wane: 55, wlen: 80, flip: .72, paint: .4 };   // unit health, pace, seconds per soldier (main / camp), gates, how much safer it is near one's own gate
+const lordPower = (L = S.war.lv) => 180 * Math.pow(1 + .3 * L, 1.4);
+const warCost = () => ({ food: Math.ceil(60 + income('food') * 45) });
+const warCap = () => Math.round(Math.min(WMAX, 118 + S.n * .14 + troopN() * .6));
+const lordCap = (L = S.war.lv) => Math.round(Math.min(WMAX, 128 + 5 * L));
+const lordName = (L = S.war.lv) => REG_A[Math.floor(hash(L, 5, S.seed + 41) * REG_A.length)] + ' 안개 군주';
+const warReady = () => S.n >= WAR_N && S.war.next <= 0 && !RT.war && !RT.raid && !RT.lair && RT.h.down <= 0;
+function warCells(aq, ar) { const o = []; for (let dr = -6; dr <= 2; dr++) for (let c = -2; c <= 2; c++) o.push([aq + c - Math.floor(dr / 2), ar + dr, dr]); return o; }
+function warSite() {   // along the northern border, where the most fog land lies ahead and our own land behind
+  let b = null, bs = -1e9; const [hq, hr] = hexAt(RT.h.x, RT.h.y), hx = cx(hq, hr);
+  for (const k of RT.edge) { const [q, r] = unkey(k); for (const v of [[0, 1], [-1, 1]]) { const a = q + v[0], c = r + v[1]; if (!lit(a, c)) continue; let s = -Math.abs(cx(a, c) - hx) * .02 - Math.abs(c - hr) * .05;
+    for (const [x, y, dr] of warCells(a, c)) { if (dist(x, y) < 2) s -= 40; const o = has(x, y); s += dr < 0 ? (o ? -1 : 1) : o ? .7 : -.4; } if (s > bs) { bs = s; b = [a, c]; } } }
+  return b;
+}
+function warUnit(s, x, y) { const W = RT.war, u = W.u, ty = Math.random() < (s > 0 ? .28 : .2) ? 1 : 0, hp = (s > 0 ? WT.hp * u : WT.hp) * (ty ? .7 : 1); W.un.push({ id: RT.uid++, s, ty, x, y, lx: W.xc + (Math.random() * 2 - 1) * (W.hw - 1), hp, max: hp, cd: Math.random(), tt: Math.random() * .3, to: null, dx: 0, dy: -s, mv: 0, act: 0, hurt: 0, born: 0 }); W.cnt[s > 0 ? 0 : 1]++; }
+function startWar(site = warSite()) {
+  if (!site || !warReady()) return false; const c = warCost(); if (!canPay(c)) return false; pay(c);
+  const [aq, ar] = site, cells = new Map(), h = RT.h; for (const [q, r, dr] of warCells(aq, ar)) cells.set(key(q, r), { q, r, dr });
+  const xc = cx(aq, ar) + HS * Math.sqrt(3) / 4, hw = 19, y0 = cy(0, ar - 6) - 3.2, y1 = cy(0, ar + 2) + 3.2, gw = Math.ceil(hw * 2 / WC), gh = Math.ceil((y1 - y0) / WC), mid = cy(0, ar) - 3.8;
+  const W = RT.war = { q: aq, r: ar, lv: S.war.lv, name: lordName(), cells, xc, hw, y0, y1, gw, gh, x0: xc - hw, c: new Float32Array(gw * gh), un: [], cnt: [0, 0], cap: [warCap(), lordCap()], kills: [0, 0], shots: [], t: 0, pct: 0, dif: 0, h: 0,
+    u: Math.pow(Math.min(2.6, Math.max(.4, myPower() / lordPower())), .5), over: 0, sh: 1 };
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) W.c[j * gw + i] = y0 + (j + .5) * WC > mid ? 1 : 0;
+  const Y = d => cy(0, ar + d); W.camps = [[0, 1.9, 1, 1], [-11, .9, 1], [11, .9, 1], [-10, -1.9, -1], [10, -1.9, -1], [-1, -3.3, -1], [-13, -4.4, -1], [13, -4.4, -1], [0, -5.6, -1, 1]].map(([x, d, s, main], i) => ({ i, x: xc + x, y: Y(d), s, main: main || 0, cd: i * .13 }));
+  W.base = W.camps[0]; W.fort = W.camps[8]; W.fort.hp = W.fort.max = WT.fort; W.base.hp = W.base.max = WT.base;
+  for (let i = 0; i < WT.start; i++) { warUnit(1, xc + (Math.random() * 2 - 1) * (hw - 1), mid + 3 + Math.random() * 13); W.un[W.un.length - 1].lx = W.un[W.un.length - 1].x; warUnit(-1, xc + (Math.random() * 2 - 1) * (hw - 1), mid - 5 - Math.random() * 14); W.un[W.un.length - 1].lx = W.un[W.un.length - 1].x; }
+  RT.foes = []; RT.shots = []; RT.sol = []; RT.pad = null; RT.bot.go = null; h.x = xc; h.y = Y(1) - 1; h.hp = heroMax(); h.dx = 0; h.dy = -1; W.back = [cx(aq, ar), cy(aq, ar)]; emit('war', { name: W.name }); return true;
+}
+const warAt = (x, y) => { const W = RT.war, i = Math.floor((x - W.x0) / WC), j = Math.floor((y - W.y0) / WC); return i < 0 || j < 0 || i >= W.gw || j >= W.gh ? .5 : W.c[j * W.gw + i]; };
+function endWar(how) {   // win: the whole field; time: what we stand on; lose / flee: nothing
+  const W = RT.war; if (!W || W.over) return; W.over = 1; let n = 0, ruins = 0; const got = [];
+  if (how === 'win' || how === 'time') { const want = [...W.cells.values()].filter(c => !has(c.q, c.r) && (how === 'win' || (warAt(cx(c.q, c.r), cy(c.q, c.r)) > .6))); let more = true;
+    while (more) { more = false; for (let i = want.length - 1; i >= 0; i--) { const c = want[i]; if (!DIR.some(v => has(c.q + v[0], c.r + v[1]))) continue; want.splice(i, 1); own(c.q, c.r, true); got.push([c.q, c.r]); n++; more = true; const kd = kindOf(c.q, c.r); if (kd === 'lair') S.lairs++; if (kd === 'ruin') { S.wait = (S.wait || 0) + 1; ruins++; } } }
+    for (const k of W.cells.keys()) if (RT.dim.has(k)) relight(k);
+    while (S.n >= rankNeed(S.rank + 1)) { S.rank++; emit('rank', { i: S.rank, n: rankName(S.rank) }); } }
+  const g = how === 'win' ? loot(raidLv(), 90) : how === 'time' ? loot(raidLv(), 25) : null; S.war.next = how === 'win' ? 900 : how === 'time' ? 600 : 240; if (how === 'win') { S.war.lv++; S.war.win++; } S.war.n++;
+  S.kills += W.kills[0]; const h = RT.h; RT.war = null; h.down = 0; h.hp = heroMax(); if (!has(...hexAt(h.x, h.y))) { h.x = W.back[0]; h.y = W.back[1]; }
+  RT.foes = []; RT.shots = []; RT.sol = []; RT.bot.go = null; emit('warEnd', { how, n, ruins, g, name: W.name, kills: W.kills[0], pct: W.pct, got }); return { how, n, g };
+}
+function warHurt(m, v) { const W = RT.war; if (m.hp <= 0) return; const g = m.s > 0 ? W.base : W.fort, d = Math.abs(g.y - m.y) / 30; if (d < 1) v *= 1 - WT.home * W.hk * (1 - d); m.hp -= v; m.hurt = .16; if (m.hp <= 0) { const i = m.s > 0 ? 0 : 1; W.cnt[i]--; W.kills[1 - i]++; emit('wdie', { x: m.x, y: m.y, s: m.s }); } }
+function warHero(v) { const h = RT.h; if (h.down > 0) return; h.hp -= v; h.hurt = .2; RT.sinceHurt = 0; if (h.hp <= 0) { h.hp = 0; h.down = 4; emit('down'); } }
+function warStep(dt) {
+  const W = RT.war, h = RT.h, un = W.un, B = 4, AUR = 9; W.t += dt; W.hk = Math.max(0, 1 - Math.max(0, W.t - WT.wane) / WT.wlen); W.auto = S.auto && !(RT.joy.x || RT.joy.y);
+  /* who is where */
+  const bw = Math.ceil(W.hw * 2 / B) + 1, bh = Math.ceil((W.y1 - W.y0) / B) + 1, G = W.G && W.G.length === bw * bh ? W.G : (W.G = Array.from({ length: bw * bh }, () => [])); for (const g of G) g.length = 0;
+  const bi = (x, y) => Math.min(bh - 1, Math.max(0, (y - W.y0) / B | 0)) * bw + Math.min(bw - 1, Math.max(0, (x - W.x0) / B | 0)); for (const m of un) G[bi(m.x, m.y)].push(m);
+  const near = (x, y, R, s) => { let b = null, bd = R * R; const i0 = Math.max(0, (x - R - W.x0) / B | 0), i1 = Math.min(bw - 1, (x + R - W.x0) / B | 0), j0 = Math.max(0, (y - R - W.y0) / B | 0), j1 = Math.min(bh - 1, (y + R - W.y0) / B | 0); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const m of G[j * bw + i]) if (m.s === s && m.hp > 0) { const d = (m.x - x) ** 2 + (m.y - y) ** 2; if (d < bd) { bd = d; b = m; } } return b; };
+  const stay = o => { o.x = Math.min(W.xc + W.hw - .6, Math.max(W.x0 + .6, o.x)); o.y = Math.min(W.y1 - .6, Math.max(W.y0 + .6, o.y)); };
+  const HM = heroMax(), hitH = HM / 95;   // the hero is worth about ninety-five blows
+  /* hero */
+  h.hurt = Math.max(0, h.hurt - dt); h.atk = Math.max(0, h.atk - dt); if (h.down > 0) { h.down -= dt; if (h.down <= 0) { h.down = 0; h.hp = HM; h.x = W.base.x; h.y = W.base.y - 3; emit('up'); } }
+  let jx = RT.joy.x, jy = RT.joy.y; if (W.auto) [jx, jy] = warBot(near); const jl = Math.hypot(jx, jy); h.mv = 0;
+  if (h.down <= 0) { if (jl > .12) { const v = Math.max(6.4, speed() * 1.1) * Math.min(1, jl) * dt; h.dx = jx / jl; h.dy = jy / jl; h.x += h.dx * v; h.y += h.dy * v; h.mv = Math.min(1, jl); stay(h); }
+    if (h.atk <= 0) { const m = near(h.x, h.y, 2.9, -1), f = Math.hypot(W.fort.x - h.x, W.fort.y - h.y) < 4.6; if (m || f) { h.atk = .46; const o = m || W.fort, dx = o.x - h.x, dy = o.y - h.y, l = Math.hypot(dx, dy) || 1; if (!h.mv) { h.dx = dx / l; h.dy = dy / l; } emit('swing', { x: h.x, y: h.y, dx: dx / l, dy: dy / l, crit: Math.random() < .15 }); let n = 0; for (const e of un) if (e.s < 0 && e.hp > 0 && (e.x - h.x) ** 2 + (e.y - h.y) ** 2 < 9.6 && ++n <= 5) { const l = Math.hypot(e.x - h.x, e.y - h.y) || 1; e.x += (e.x - h.x) / l * .7; e.y += (e.y - h.y) / l * .7; warHurt(e, WT.hdmg * W.u); } if (f) fortHit(W.fort, 9 * W.u); } }
+    if (h.hp < HM) h.hp = Math.min(HM, h.hp + HM * dt * (RT.sinceHurt > 2.5 ? .12 : .012)); }
+  /* camps send people */
+  for (const c of W.camps) { if (c.main === 0) { const v = warAt(c.x, c.y); if (c.s < 0 ? v > WT.flip : v < 1 - WT.flip) { c.s = -c.s; c.cd = 1.5; emit('camp', { x: c.x, y: c.y, s: c.s }); } }
+    const i = c.s > 0 ? 0 : 1; if ((c.cd -= dt) <= 0 && W.cnt[i] < W.cap[i]) { c.cd = c.main ? WT.main : WT.camp; warUnit(c.s, c.x + (Math.random() - .5) * 3, c.y - c.s * 1.8); } }
+  /* everyone */
+  for (const m of un) {
+    if (m.hp <= 0) continue; m.cd -= dt; m.tt -= dt; m.act -= dt; m.hurt -= dt; m.born += dt; m.mv = 0; const s = m.s, rng = m.ty ? 6.5 : 1.3, hd = h.down > 0 ? 99 : Math.hypot(h.x - m.x, h.y - m.y), aur = s > 0 && hd < AUR;
+    if (m.tt <= 0 || (m.to && m.to.hp <= 0)) { m.tt = .22 + Math.random() * .12; m.to = near(m.x, m.y, m.ty ? 7.5 : 5, -s); if (s < 0 && hd < 6 && (!m.to || hd < Math.hypot(m.to.x - m.x, m.to.y - m.y))) m.to = h; }
+    const goal = s > 0 ? W.fort : W.base; let to = m.to; if (to === h && h.down > 0) to = m.to = null; if (!to && Math.hypot(goal.x - m.x, goal.y - m.y) < 9) to = goal; let gx, gy;
+    if (to) { const dx = to.x - m.x, dy = to.y - m.y, l = Math.hypot(dx, dy) || 1, reach = rng + (to === goal ? 1.9 : to === h ? .5 : 0); m.dx = dx / l; m.dy = dy / l;
+      if (l < reach) { if (m.cd <= 0) { m.cd = (m.ty ? 1.25 : .85) * (aur ? .72 : 1); m.act = .45; const v = (s > 0 ? 3 * W.u : 3) * (m.ty ? .8 : 1); if (m.ty) W.shots.push({ x: m.x, y: m.y, to, v, s, t: 0 }); else if (to === h) warHero(hitH); else if (to === goal) fortHit(goal, v); else warHurt(to, v * (to.s > 0 && (to.x - h.x) ** 2 + (to.y - h.y) ** 2 < AUR * AUR && h.down <= 0 ? .7 : 1)); } continue; }
+      gx = m.dx; gy = m.dy; }
+    else { const end = Math.abs(goal.y - m.y) < 13; let lx = end ? goal.x : m.lx; if (aur && !end) lx += Math.max(-7, Math.min(7, (h.x - lx) * .55)); const dx = lx - m.x, dy = goal.y - m.y; gx = Math.max(-1, Math.min(1, dx / 5)); gy = end ? Math.max(-1, Math.min(1, dy / 5)) : -s; const l = Math.hypot(gx, gy) || 1; gx /= l; gy /= l; m.dx = gx; m.dy = gy; }
+    const v = WT.sp * (aur ? 1.25 : 1) * dt; m.x += gx * v; m.y += gy * v; m.mv = 1;
+  }
+  /* elbow room */
+  for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const g = G[j * bw + i]; for (let k = 0; k < 4; k++) { const a = i + (k === 0 ? 0 : k === 1 ? 1 : k === 2 ? 0 : 1), b = j + (k < 2 ? 0 : 1); if (a >= bw || b >= bh) continue; const o = G[b * bw + a]; for (let p = 0; p < g.length; p++) for (let q = o === g ? p + 1 : 0; q < o.length; q++) { const m = g[p], n = o[q], dx = n.x - m.x, dy = n.y - m.y, d2 = dx * dx + dy * dy; if (d2 < 1 && d2 > 1e-6) { const d = Math.sqrt(d2), f = (1 - d) / d * .22; m.x -= dx * f; m.y -= dy * f; n.x += dx * f; n.y += dy * f; } } } }
+  for (const m of un) stay(m);
+  for (const b of W.shots) { b.t += dt; const dx = b.to.x - b.x, dy = b.to.y - b.y, l = Math.hypot(dx, dy), v = 13 * dt; if (l <= v + .3 || b.t > 2) { b.done = 1; if (b.to === h) warHero(hitH * .8); else if (b.to.main) fortHit(b.to, b.v); else warHurt(b.to, b.v); } else { b.dx = dx / l; b.dy = dy / l; b.x += b.dx * v; b.y += b.dy * v; } } if (W.shots.length) W.shots = W.shots.filter(b => !b.done);
+  W.un = un.filter(m => m.hp > 0);
+  /* the ground remembers */
+  const C = W.c, gw = W.gw, gh = W.gh, paint = (x, y, s, v) => { const i = (x - W.x0) / WC | 0, j = (y - W.y0) / WC | 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= gw || J >= gh) continue; const k = J * gw + I; C[k] = Math.min(1, Math.max(0, C[k] + s * v * (a || b ? .5 : 1))); } };
+  for (const m of W.un) paint(m.x, m.y, m.s, dt * WT.paint); if (h.down <= 0) paint(h.x, h.y, 1, dt * 2.2);
+  if ((W.dif -= dt) <= 0) { W.dif = .2; const N = W.c2 || (W.c2 = new Float32Array(C.length)); let sum = 0; for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const k = j * gw + i, a = (C[i ? k - 1 : k] + C[i < gw - 1 ? k + 1 : k] + C[j ? k - gw : k] + C[j < gh - 1 ? k + gw : k]) / 4; let v = C[k] + (a - C[k]) * .3; v += (v - .5) * .09; N[k] = v < 0 ? 0 : v > 1 ? 1 : v; sum += N[k]; } W.c2 = C; W.c = N; W.pct = sum / N.length; W.sh = 1; }
+  if (W.fort.hp <= 0) endWar('win'); else if (W.base.hp <= 0) endWar('lose'); else if (W.t >= WAR_T) endWar('time');
+}
+function fortHit(o, v) { if (o.hp <= 0) return; o.hp = Math.max(0, o.hp - v); o.hurt = .15; if (Math.random() < .3) emit('fort', { x: o.x, y: o.y, s: o.s }); }
+function warBot(near) {   // the hero by himself: help a camp in trouble, else lead the push on the nearest den, never far ahead of the others
+  const W = RT.war, h = RT.h, HM = heroMax(); if (h.down > 0) return [0, 0]; const B = W.b || (W.b = { rest: 0 });
+  if (h.hp < HM * .3) B.rest = 1; else if (h.hp > HM * .75) B.rest = 0; const dir = (x, y, n) => { const dx = x - h.x, dy = y - h.y, l = Math.hypot(dx, dy); return l < n ? [0, 0] : [dx / l, dy / l]; };
+  if (B.rest) return near(h.x, h.y, 9, -1) ? dir(W.base.x, W.base.y - 2, 1) : [0, 0];
+  let t = null, bd = 1e9; for (const c of W.camps) { let d = Math.hypot(c.x - h.x, c.y - h.y); if (c.s > 0) { if (c.main ? c.hp > c.max * .97 && warAt(c.x, c.y - 4) > .6 : warAt(c.x, c.y - 2) > .55) continue; d *= .6; } else if (c.main) d += 14; if (d < bd) { bd = d; t = c; } }
+  const e = near(h.x, h.y, 5, -1); let mates = 0; for (const m of W.un) if (m.s > 0 && (m.x - h.x) ** 2 + (m.y - h.y) ** 2 < 64) mates++;
+  if (mates < 5 && warAt(h.x, h.y) < .5) return dir(h.x, h.y + 9, 1); if (e) return dir(e.x, e.y, 2); return t ? dir(t.x, t.y, t.main ? 3.6 : 1) : [0, 0];
+}
+
 /* ---------- the step ---------- */
 function step(dt) {
   const h = RT.h; S.t += dt; RT.warpCd -= dt; RT.sinceHurt += dt;
   for (const k of RES) S.res[k] += income(k) * dt;
+  if (S.war.next > 0) S.war.next -= dt; if (RT.war) return warStep(dt);
   crewStep(dt, true);
   if (S.auto && !(RT.joy.x || RT.joy.y)) botStep(dt);
   if (S.autoBuy && (RT.buyT = (RT.buyT || 0) - dt) < 0) { RT.buyT = .8; autoBuy(); }
@@ -485,7 +587,7 @@ const AWAY_CAP = 24 * 3600;
 function away(sec) {
   sec = Math.min(AWAY_CAP, sec); if (sec < 60) return null; const r0 = { ...S.res }, n0 = S.n, N = Math.min(240, Math.ceil(sec / 20)), dt = sec / N; let tiles = 0, nights = Math.min(16, Math.floor(sec / AWAY_NIGHT)), held = 0, lost = 0, nx = 0; if (S.n < 8) nights = 0; const made = {}; for (const k of RES) made[k] = 0;
   for (let i = 0; i < N; i++) { for (const k of RES) { const v = income(k) * dt * .6; S.res[k] += v; made[k] += v; } tiles += crewStep(dt * .6, false); while (nx < nights && (i + 1) / N >= (nx + 1) / nights) { nx++; if (lost >= 6) { held++; continue; } const o = awayNight(); lost += o.lost; if (o.hold) { held++; const g = loot(raidLv(), 5); for (const k of RES) made[k] += g[k]; } } }
-  RT.crewT = null; return { sec, made, tiles: S.n - n0, r0, nights, held, lost };
+  S.war.next = Math.max(0, S.war.next - sec); RT.crewT = null; return { sec, made, tiles: S.n - n0, r0, nights, held, lost };
 }
 
 /* ---------- shopping by itself ---------- */
@@ -564,7 +666,7 @@ function goal() {
 function goalStep() { const g = goal(); if (g.cur() < g.max()) return null; S.goal++; S.gm = 0; const v = loot(Math.max(0, raidLv()), g.big ? 30 : 10); emit('goal', { n: g.n, g: v }); return v; }
 
 const api = { live: false, HS, APO, DIR, NRM, RES, RN, KN, TECH, BLESS, BIOMES, TU, SHOW, S, RT, start, load, save, step, away, buy, planMany, cost, canPay, income, tile, tileCost, kindOf, biomeOf, regionName, region, bossLair, dist, key, unkey, cx, cy, hexAt, has, lit, walk, hash,
-  leftToPay, nestPower, takeTile, nightCap, dimCap, trampleTime, canTrample, awayNight, heroMax, heroAtk, solMax, solAtk, wallMax, troopN, popN, hands, crewT, speed, myPower, lairPower, lairInfo, raidPlan, raidLv, rankNeed, rankName, blessOpts, blAt, takeBless, warp, goal, goalStep, autoBuy, fmt, own, yieldAt, foe, powOf, startRaid, crewStep, crewPick, claimDone, houseOf, cornerAt, evict, nodeHp };
+  leftToPay, startWar, endWar, warReady, warCost, warSite, warCells, warAt, lordPower, lordName, warCap, lordCap, WAR_N, WAR_T, WC, WT, nestPower, takeTile, nightCap, dimCap, trampleTime, canTrample, awayNight, heroMax, heroAtk, solMax, solAtk, wallMax, troopN, popN, hands, crewT, speed, myPower, lairPower, lairInfo, raidPlan, raidLv, rankNeed, rankName, blessOpts, blAt, takeBless, warp, goal, goalStep, autoBuy, fmt, own, yieldAt, foe, powOf, startRaid, crewStep, crewPick, claimDone, houseOf, cornerAt, evict, nodeHp };
 return api;
 })();
 if (typeof module !== 'undefined') module.exports = PC;
@@ -589,7 +691,7 @@ const lamp = new THREE.PointLight(0xffb45a, 0, 15, 1.6); scene.add(lamp);
 const GLOW_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 MGFX.init({ renderer, scene, camera, host: $('view'), glowTex: GLOW_TEX, mobile: MOBILE, low: () => !FX, post: () => FX, toon: () => true, exposure: .8, grade: { vig: .2, con: 1.07, sat: 1.12 }, bloom: { threshold: 1.05, strength: .42 } });
 
-const U = { uT: { value: 0 }, uNight: { value: 0 }, uFogC: { value: new THREE.Color(0xdcebf6) }, uOff: { value: new THREE.Vector2() }, uHero: { value: new THREE.Vector3() }, uLit: { value: new THREE.Color(1, 1, 1) }, uG: { value: null }, uPal: { value: [] }, uEye: { value: new THREE.Vector3() } };
+const U = { uT: { value: 0 }, uNight: { value: 0 }, uFogC: { value: new THREE.Color(0xdcebf6) }, uOff: { value: new THREE.Vector2() }, uHero: { value: new THREE.Vector3() }, uLit: { value: new THREE.Color(1, 1, 1) }, uG: { value: null }, uPal: { value: [] }, uEye: { value: new THREE.Vector3() }, uWar: { value: new THREE.Vector4(0, 0, 1, 1) }, uWarT: { value: null }, uWarA: { value: 0 } };
 /* picture quality: 2 full, 1 lighter, 0 lightest. 'auto' starts high enough and steps down when the phone cannot keep up */
 const QSET = (() => { try { return localStorage.getItem('mug-pioneer-q') || 'auto'; } catch (e) { return 'auto'; } })(), Q = { v: QSET === 'auto' ? (MOBILE ? 1 : 2) : +QSET };
 function setQ(v) { Q.v = v; const n = v === 2 ? 2048 : 1024; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } sun.castShadow = v > 0; }
@@ -631,7 +733,7 @@ vec3 regionC(int b, vec2 p, vec3 g1, float big, float mid) {
   return c; }
 vec3 landColor() {
   vec2 p = vW.xz + uOff; vec3 g1 = texture2D(uG, p * .105).rgb; float big = texture2D(uG, p * .017).g, mid = texture2D(uG, p * .055 + .3).g;
-  float info = floor(vInfo.w + .5); int own = int(mod(info, 8.)); float pond = step(8., info); float nbs = floor(vInfo.z + .5);
+  float info = floor(vInfo.w + .5), war = step(15.5, info); info -= war * 16.; int own = int(mod(info, 8.)); float pond = step(8., info); float nbs = floor(vInfo.z + .5);
   /* the nearest side decides which neighbour we melt into, half and half exactly on the border */
   float e = -9., bn = 0., d = 1.; int side = 0; for (int i = 0; i < 6; i++) { float k = dot(vLoc, HN[i]); if (k > e) { e = k; side = i; bn = mod(floor(nbs / d), 8.); } d *= 8.; }
   vec3 c = regionC(own, p, g1, big, mid); int nb = int(bn + .5); float w = smoothstep(-.7, .7, e - 4.33 + (own < nb ? 1. : -1.) * ((mid - .4) * 2.2 + (g1.r - .5) * .9)); if (nb != own && w > .01) c = mix(c, regionC(nb, p, g1, big, mid), w);   // both tiles agree on the mix, so the seam disappears
@@ -648,6 +750,8 @@ vec3 landColor() {
   if (vInfo.x > 63.5) { float fb = vInfo.x - 64.; for (int i = 0; i < 6; i++) { float b = mod(floor(fb + .5), 2.); fb = floor(fb * .5 + .01); if (b > .5) gFog = max(gFog, smoothstep(1.6, 4.1, dot(vLoc, HN[i]) + (mid - .4) * 2.)); } }   // land at the rim of what we can see melts into the clouds
   c *= 1. - .10 * smoothstep(4.05, 4.33, e);                                                  // a hint of the hex, no more
   c *= 1. - .24 * smoothstep(.42, .62, texture2D(uG, p * .0085 + vec2(uT * .0035, uT * .002)).g) * (1. - uNight);   // cloud shadows
+  if (war > .5) { float wt = texture2D(uWarT, (vW.xz - uWar.xy) / uWar.zw).r + (g1.r - .5) * .1 + (mid - .4) * .06, L = dot(c, vec3(.3, .6, .1)); vec3 mine = vec3(.10, .34, .95), foe = vec3(.52, .10, .72);   // whose ground it is, and the bright line between
+    vec3 sd = mix(foe, mine, smoothstep(.40, .60, wt)); c = mix(c, sd * (.30 + min(L, .6) * .95), .80 * uWarA); gEm += mix(vec3(1., .35, .9), vec3(.35, .8, 1.), smoothstep(.46, .54, wt)) * smoothstep(.075, .0, abs(wt - .5)) * (.55 + .2 * sin(uT * 4. + p.x)) * uWarA; }
   if (vInfo.y > 1.5) { float ve = smoothstep(.2, .02, texture2D(uG, p * .06).b); c = vec3(dot(c, vec3(.3, .6, .1))) * vec3(.36, .24, .62); gEm += vec3(.55, .10, 1.) * ve * (.24 + .25 * sin(uT * 2. + mid * 20.)); }   // a lair
   else if (vInfo.y > 0.) { c = mix(c, vec3(dot(c, vec3(.3, .6, .1))) * vec3(.50, .32, .86), vInfo.y); gEm *= 1. - vInfo.y; gEm += vec3(.16, .04, .34) * smoothstep(.45, .8, sin(p.x * .9 + uT * .5 + sin(p.y * .7 - uT * .3) * 2.) * .5 + .5); }   // land the fog holds
   else if (vInfo.y < 0.) { float wv = length(vLoc) + vInfo.y * 7.; gEm += vec3(1.4, .85, .3) * smoothstep(.9, 0., abs(wv)) * (1. + vInfo.y) + vec3(.5, .34, .12) * smoothstep(0., -3., wv) * (1. + vInfo.y); }   // the light that runs over new land
@@ -668,7 +772,7 @@ function misty(mat, o = {}) {
       vW = (modelMatrix * wp0).xyz; ${o.glow ? 'vGlow = aGlow;' : ''} ${o.land ? 'vTop = aTop; vInfo = aInfo; vLoc = position.xz;' : ''}
       ${o.leaf ? 'vec4 hv = viewMatrix * vec4(uHero.x, .9, uHero.z, 1.0); vec4 lv = viewMatrix * vec4(vW, 1.0); vScr = lv.xy - hv.xy; vNear = lv.z - hv.z;' : ''}`);
     if (o.land) sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', 'vColor = mix(color, instanceColor, aTop);');
-    let f = 'uniform float uT, uNight; uniform vec3 uFogC, uHero; uniform vec2 uOff; uniform sampler2D uG; varying vec3 vW;\n' + (o.leaf ? 'varying vec2 vScr; varying float vNear;\n' : '') + (o.glow ? 'varying float vGlow;\n' : '') + (o.land ? 'uniform vec3 uPal[8]; varying float vTop; varying vec4 vInfo; varying vec2 vLoc; vec3 gEm = vec3(0.); float gFog = 0.;\n' + LAND_FN : '') + sh.fragmentShader;
+    let f = 'uniform float uT, uNight; uniform vec3 uFogC, uHero; uniform vec2 uOff; uniform sampler2D uG; varying vec3 vW;\n' + (o.leaf ? 'varying vec2 vScr; varying float vNear;\n' : '') + (o.glow ? 'varying float vGlow;\n' : '') + (o.land ? 'uniform vec3 uPal[8]; uniform vec4 uWar; uniform sampler2D uWarT; uniform float uWarA; varying float vTop; varying vec4 vInfo; varying vec2 vLoc; vec3 gEm = vec3(0.); float gFog = 0.;\n' + LAND_FN : '') + sh.fragmentShader;
     if (o.leaf) f = f.replace('#include <color_fragment>', `
       { float hd = length(vScr * vec2(1., .85)); if (vNear > .2 && hd < 2.1 && fract(dot(floor(gl_FragCoord.xy), vec2(.5, .25))) < smoothstep(2.1, 1.1, hd) * .8) discard;   // see through leaves in front of the hero
         vec3 c0 = diffuseColor.rgb; float lf = smoothstep(.0, .05, c0.g - c0.r); float lu = dot(c0, vec3(.3, .6, .1)); float tx = texture2D(uG, vec2(vW.x + vW.z * .4, vW.y * 1.3 + vW.z * .5) * .16).r;
@@ -740,6 +844,10 @@ const GEO = {
   cinder: kit([[RK1, 0x3a3034, 0, .16, 0, 0, 0, 0, .3, .24, .28], [RK2, 0xff6a20, .02, .2, .05, 0, 1, 0, .2, .2, .2, .7], [RK3, 0x2c2428, .26, .08, .12, 0, 2, 0, .15, .12, .14]]),
   stub: kit([[CY, 0xb98652, 0, .1, 0, 0, 0, 0, .2, .2, .2], [CY, 0xe0b880, 0, .21, 0, 0, 0, 0, .16, .02, .16]]),
   flower: kit([[0, 0, 0xffffff], [.2, .12, 0xffe070], [-.18, .1, 0xffffff], [.05, -.2, 0xffb0c8], [-.12, -.16, 0xffe070]].flatMap(([x, z, c], i) => [[BX, 0x5a9a3a, x, .1, z, 0, 0, 0, .03, .2, .03], [OC, c, x, .23, z, 0, i, 0, .075, .055, .075]])),
+  hold: CASTLE[3],
+  fort: kit([[BX, 0x2e2838, 0, .2, 0, 0, 0, 0, 3.9, .4, 3.2], [BX, 0x54486a, 0, 1.3, -.1, 0, 0, 0, 2.5, 1.9, 2], [BX, 0x6a5c84, 0, 2.3, -.1, 0, 0, 0, 2.75, .2, 2.25], ...[-1.1, -.55, 0, .55, 1.1].map(x => [BX, 0x6a5c84, x, 2.52, .92, 0, 0, 0, .28, .28, .2]), [BX, 0x54486a, 0, 2.9, -.3, 0, 0, 0, 1.3, 1.2, 1.2], [CN4, 0x8a2458, 0, 4.2, -.3, 0, .785, 0, 1.15, 1.5, 1.15], [BX, 0x0c0814, 0, .85, .93, 0, 0, 0, .8, 1.2, .1], [OC, 0xff50d0, 0, 3.05, .36, 0, 0, 0, .22, .34, .1, 1.6], [BX, 0xb8303a, -.85, 1.5, .93, 0, 0, 0, .36, 1, .05], [BX, 0xb8303a, .85, 1.5, .93, 0, 0, 0, .36, 1, .05], ...[[-1.6, 1.2, 2.7], [1.6, 1.2, 2.7], [-1.6, -1.2, 3.4], [1.6, -1.2, 3.4]].flatMap(([x, z, h]) => tower(x, z, h, 0x8a2458, .46).map(p => { p = p.slice(); if (p[1] === STONE) p[1] = 0x54486a; if (p[1] === STONEL) p[1] = 0x6a5c84; if (p[1] === WARM) p[1] = 0xff50d0; return p; })), [CN6, 0xe8dcc8, -.75, .5, 1.5, -.3, 0, -.3, .13, 1.2, .13], [CN6, 0xe8dcc8, .75, .5, 1.5, -.3, 0, .3, .13, 1.2, .13]]),
+  campA: kit([...tent(0, -.2, 0, 0x3f7fd8, 1.5), ...tent(-1.25, .2, .5, 0xe8f0ff, 1), ...tent(1.25, .2, -.5, 0x3f7fd8, 1), [CY, WOOD2, .75, 1.3, .7, 0, 0, 0, .05, 2.6, .05], [BX, 0x2f78f0, 1.17, 2.2, .7, 0, 0, 0, .8, .6, .04], [BX, WOODL, -.7, .2, .9, 0, .4, 0, .4, .4, .4]]),
+  campB: kit([...tent(0, -.2, 0, 0x6a2a7a, 1.5), ...tent(-1.25, .2, .5, 0x3e2a4c, 1), ...tent(1.25, .2, -.5, 0x6a2a7a, 1), [CY, 0x2e2030, .75, 1.3, .7, 0, 0, 0, .05, 2.6, .05], [BX, 0xc02a5a, 1.17, 2.2, .7, 0, 0, 0, .8, .6, .04], [IC, 0xf0e8d8, .75, 2.7, .7, 0, 0, 0, .16], [OC, 0xc060ff, -.7, .4, .9, .2, 0, .2, .18, .5, .18, 1]]),
   lair: kit([[RK1, 0x4a4058, 0, .7, -.5, 0, .4, 0, 1.75, 1.35, 1.3], [RK2, 0x5a4e6c, -1.15, .45, 0, 0, 1, 0, .85, .8, .85], [RK2, 0x3e364c, 1.2, .5, -.1, 0, 2, 0, .85, .9, .8], [CN6, 0x0c0814, 0, .62, .52, 1.35, 0, 0, .72, .6, .75], [OC, 0xb060ff, -1, 1.25, .3, .2, 0, .35, .2, .62, .2, .9], [OC, 0xc880ff, 1.05, 1.35, .25, .2, 0, -.3, .22, .7, .22, .9], [OC, 0xb060ff, .35, 1.95, -.5, 0, 0, -.15, .2, .6, .2, .9], [CN6, 0xe8dcc8, -.62, .5, 1.05, -.3, 0, -.3, .1, .95, .1], [CN6, 0xe8dcc8, .62, .5, 1.05, -.3, 0, .3, .1, .95, .1], [CN6, 0xe8dcc8, -.95, .36, 1.1, -.4, 0, -.5, .08, .7, .08], [CN6, 0xe8dcc8, .95, .36, 1.1, -.4, 0, .5, .08, .7, .08], [IC, 0xf0e8d8, 0, 1.42, .72, 0, 0, 0, .26, .26, .24], [BX, 0x1a1020, -.1, 1.42, .95, 0, 0, 0, .09, .1, .05], [BX, 0x1a1020, .1, 1.42, .95, 0, 0, 0, .09, .1, .05]]),
   post: kit([[CY, 0x4a3426, 0, .85, 0, 0, 0, 0, .06, 1.7, .06], [BX, 0xb8303a, .26, 1.35, 0, 0, 0, 0, .48, .62, .03], [CN4, 0xb8303a, .26, .98, 0, Math.PI, .785, 0, .33, .22, .03], [IC, 0xf0e8d8, 0, 1.78, 0, 0, 0, 0, .13]]),
   ruin: kit([[CY, 0xb8b4a4, 0, .1, 0, 0, 0, 0, 2.05, .2, 2.05], [CY, 0xcac6b6, 0, .26, 0, 0, 0, 0, 1.6, .16, 1.6], ...[0, 1, 2, 3, 4].flatMap(i => { const a = i * 1.2566 + .3, h = [1.9, 1.2, 1.9, .7, 1.6][i], x = Math.cos(a) * 1.35, z = Math.sin(a) * 1.35; return [[CY, 0xd8d4c4, x, .3 + h / 2, z, 0, a, 0, .19, h, .19], [BX, 0xc2beae, x, .36, z, 0, a, 0, .5, .16, .5], ...(h > 1.5 ? [[BX, 0xe0dccc, x, .36 + h, z, 0, a, 0, .52, .16, .52]] : [])]; }), [BX, 0x7a9a58, .7, .36, .4, 0, .4, 0, .6, .06, .4], [OC, 0x70e8ff, 0, 1.25, 0, 0, 0, 0, .3, .5, .3, 1.8], [CY, 0xa8a494, 0, .5, 0, 0, 0, 0, .42, .35, .42]]),
@@ -763,7 +871,7 @@ class Batch {
   end() { const im = this.im; im.count = this.n; im.visible = this.n > 0; if (this.n) { im.instanceMatrix.updateRange.count = this.n * 16; im.instanceMatrix.needsUpdate = true; im.instanceColor.updateRange.count = this.n * 3; im.instanceColor.needsUpdate = true; } this.n = 0; }
 }
 const BT = {};
-for (const k in GEO) BT[k] = new Batch(GEO[k], k === 'tuft' || k === 'flower' || k === 'crop' ? SMAT : BMAT, { tuft: 700, shrub: 420, pebble: 420, shroom: 260, cactus: 160, shard: 260, cinder: 260, rock: 420, ore: 260, crop: 700, flower: 500, stub: 400, arrow: 80, wall0: 260, wall1: 260, wall2: 260, cor0: 400, cor1: 400, cor2: 400 }[k] || 120, !/flower|arrow|tuft|pebble/.test(k));
+for (const k in GEO) BT[k] = new Batch(GEO[k], k === 'tuft' || k === 'flower' || k === 'crop' ? SMAT : BMAT, { tuft: 700, shrub: 420, pebble: 420, shroom: 260, cactus: 160, shard: 260, cinder: 260, rock: 420, ore: 260, crop: 700, flower: 500, stub: 400, arrow: 160, wall0: 260, wall1: 260, wall2: 260, cor0: 400, cor1: 400, cor2: 400 }[k] || 120, !/flower|arrow|tuft|pebble/.test(k));
 CASTLE.forEach((g, i) => BT['castle' + i] = new Batch(g, BMAT, 1));
 
 /* ---------- the hex island ---------- */
@@ -868,13 +976,13 @@ class Crowd {
         #include <encodings_fragment>
         return; }
       c.rgb /= c.a; vec3 l = mix(pow(c.rgb * .9479 + .0521, vec3(2.4)), c.rgb * .0774, vec3(lessThanEqual(c.rgb, vec3(.04045))));
-      float d = length(vP.xz - uHero.xz); vec3 lt = uLit + vec3(1.0, .62, .28) * uNight * .8 * smoothstep(9., 1., d); l *= lt; l = mix(l, vec3(1.6, 1.5, 1.4), vK.x); l = mix(l, vec3(.42, .22, .7), vK.y); l = mix(l, uFogC, smoothstep(-.2, -2.4, vP.y)); gl_FragColor = vec4(l, 1.);
+      float d = length(vP.xz - uHero.xz); vec3 lt = uLit + vec3(1.0, .62, .28) * uNight * .8 * smoothstep(9., 1., d); l *= lt; if (vK.z > .5) { float L = dot(l, vec3(.3, .5, .2)); vec3 tc = vK.z > 1.5 ? vec3(1.5, .22, .75) : vec3(.16, .62, 1.9); l = mix(l, tc * (.10 + L * 1.5), .72); } l = mix(l, vec3(1.6, 1.5, 1.4), vK.x); l = mix(l, vec3(.42, .22, .7), vK.y); l = mix(l, uFogC, smoothstep(-.2, -2.4, vP.y)); gl_FragColor = vec4(l, 1.);
       #include <tonemapping_fragment>
       #include <encodings_fragment>
     }`, { vertexShader: vs(0) });
     this.sh = mk('uniform sampler2D map; uniform float uNight; varying vec2 vUv; varying vec3 vK; varying vec3 vP; void main(){ float a = texture2D(map, vUv).a; if (a < .3) discard; gl_FragColor = vec4(.03, .035, .10, a * (.26 - uNight * .08) * step(-.2, vP.y)); }', { vertexShader: vs(1), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, stencilWrite: false }); this.sh.renderOrder = 1;
   }
-  put(x, y, z, dx, dz, frame, s, hit = 0, dark = 0) { if (this.n >= this.cap) return; const i = this.n++; const k = ((Math.round(Math.atan2(dx, dz) / (Math.PI / 4)) % 8) + 8) % 8; this.p.array.set([x, y, z, s], i * 4); this.f.array[i * 2] = frame; this.f.array[i * 2 + 1] = k; this.k.array[i * 3] = hit; this.k.array[i * 3 + 1] = dark; }
+  put(x, y, z, dx, dz, frame, s, hit = 0, dark = 0, team = 0) { if (this.n >= this.cap) return; const i = this.n++; const k = ((Math.round(Math.atan2(dx, dz) / (Math.PI / 4)) % 8) + 8) % 8; this.p.array.set([x, y, z, s], i * 4); this.f.array[i * 2] = frame; this.f.array[i * 2 + 1] = k; this.k.array[i * 3] = hit; this.k.array[i * 3 + 1] = dark; this.k.array[i * 3 + 2] = team; }
   end() { this.im.count = this.sh.count = this.n; this.im.visible = this.sh.visible = this.n > 0; for (const [a, s] of [[this.p, 4], [this.f, 2], [this.k, 3]]) { a.updateRange.count = this.n * s; a.needsUpdate = true; } this.n = 0; }
 }
 const CR = {}; let HERO = null, BOSS = null;
@@ -893,14 +1001,14 @@ async function loadAssets(onProg) {
   for (const a of anims.animations) CLIPS[a.name] = a; for (const p of props.scene.children) PROPS[p.name] = p;
   const kb = new THREE.Box3().setFromObject(MODELS.Knight); CHAR = 1.35 / (kb.max.y - kb.min.y); MGFX.assets({ clips: CLIPS, props: PROPS, charScale: CHAR });
   readyProps(PROPS);
-  CR.sword = new Crowd({ m: 'Knight', r: 'sword_1handed', l: 'shield_round', act: 'Melee_1H_Attack_Chop', tint: [.8, .95, 1.4], rim: 0x9adcff }, 24);
-  CR.bow = new Crowd({ m: 'Ranger', l: 'bow_withString', act: 'Ranged_Bow_Release', walk: 'Running_HoldingBow', idle: 'Ranged_Bow_Idle', tint: [.75, 1, 1.35], rim: 0x9adcff }, 24);
+  CR.sword = new Crowd({ m: 'Knight', r: 'sword_1handed', l: 'shield_round', act: 'Melee_1H_Attack_Chop', tint: [.8, .95, 1.4], rim: 0x9adcff }, 150);
+  CR.bow = new Crowd({ m: 'Ranger', l: 'bow_withString', act: 'Ranged_Bow_Release', walk: 'Running_HoldingBow', idle: 'Ranged_Bow_Idle', tint: [.75, 1, 1.35], rim: 0x9adcff }, 80);
   CR.man = new Crowd({ m: 'Rogue', r: 'axe_1handed', act: 'Melee_1H_Attack_Chop', walk: 'Walking_A', s: .86, hide: /Cape/ }, 60);
   CR.man2 = new Crowd({ m: 'Barbarian', act: 'Melee_1H_Attack_Chop', walk: 'Walking_A', s: .84, r: 'axe_1handed', hide: /Hat/, tint: [.75, .95, .7] }, 60);
   const F = { tint: [1.35, 1.12, 1.25], emi: 0xff3060, rim: 0xff2c48, walk: 'Skeletons_Walking', idle: 'Skeletons_Idle' };
-  CR.f0 = new Crowd({ ...F, m: 'Skeleton_Minion', r: 'Skeleton_Blade', act: 'Melee_1H_Attack_Chop' }, 48);
-  CR.f1 = new Crowd({ ...F, tint: [1.3, .72, 1.6], rim: 0xff4cf0, m: 'Skeleton_Mage', r: 'Skeleton_Staff', act: 'Ranged_Magic_Shoot' }, 32);
-  CR.f2 = new Crowd({ ...F, m: 'Skeleton_Warrior', r: 'Skeleton_Axe', l: 'Skeleton_Shield_Small_A', act: 'Melee_1H_Attack_Chop' }, 24);
+  CR.f0 = new Crowd({ ...F, m: 'Skeleton_Minion', r: 'Skeleton_Blade', act: 'Melee_1H_Attack_Chop' }, 160);
+  CR.f1 = new Crowd({ ...F, tint: [1.3, .72, 1.6], rim: 0xff4cf0, m: 'Skeleton_Mage', r: 'Skeleton_Staff', act: 'Ranged_Magic_Shoot' }, 70);
+  CR.f2 = new Crowd({ ...F, m: 'Skeleton_Warrior', r: 'Skeleton_Axe', l: 'Skeleton_Shield_Small_A', act: 'Melee_1H_Attack_Chop' }, 60);
   HERO = actor({ m: 'Barbarian', r: 'axe_2handed', l: lantern(), s: 1.42, tint: [.62, .5, .42] });
   BOSS = actor({ m: 'Skeleton_Warrior', r: 'Skeleton_Axe', l: 'Skeleton_Shield_Large_A', s: 1, tint: [.95, .62, 1.2], emi: 0xff40c0 }); BOSS.g.visible = false;
 }
@@ -936,7 +1044,7 @@ const colT = new THREE.Color(), LAIRC = C3(0x5a4a72);
 function drawLand(dt, T) {
   const S = PC.S, RT = PC.RT, HS = PC.HS; viewRect(); VIEW.list.length = 0;
   for (const [k, a] of ANIM) { const n = a + dt; if (n > 1.6) ANIM.delete(k); else ANIM.set(k, n); }
-  const wt = S.tech.wall < 5 ? 0 : S.tech.wall < 20 ? 1 : 2, W = BT['wall' + wt], K = BT['cor' + wt], hands = PC.hands(), raid = RT.raid, quiet = !raid && !RT.lair;
+  const wt = S.tech.wall < 5 ? 0 : S.tech.wall < 20 ? 1 : 2, W = BT['wall' + wt], K = BT['cor' + wt], hands = PC.hands(), raid = RT.raid, WR = RT.war, quiet = !raid && !RT.lair && !WR;
   const r0 = Math.floor((VIEW.z0 + O.y - 5) / (HS * 1.5)), r1 = Math.ceil((VIEW.z1 + O.y + 6) / (HS * 1.5)); const cxm = camera.position.x, span = VIEW.x1 - VIEW.x0;
   for (let r = r0; r <= r1; r++) {
     // the view is a trapezoid: rows nearer the camera need fewer tiles
@@ -944,13 +1052,16 @@ function drawLand(dt, T) {
     const q0 = Math.floor((cxm - hw + O.x) / (HS * Math.sqrt(3)) - r / 2), q1 = Math.ceil((cxm + hw + O.x) / (HS * Math.sqrt(3)) - r / 2);
     for (let q = q0; q <= q1; q++) {
       const k = PC.key(q, r), x = PC.cx(q, r) - O.x, own = RT.own.has(k), edge = !own && RT.edge.has(k), h1 = PC.hash(q, r, 3);
+      if (WR && WR.cells.has(k)) {   // the battlefield: bare ground, whoever it belongs to
+        const D = deco(q, r); colT.copy(D.L.gc); const id = BT.hex.put(x, 0, z, 0, 1, 1, 1, colT); if (id >= 0) { const I = infoA.array; I[id * 4] = I[id * 4 + 1] = 0; I[id * 4 + 2] = D.nb; I[id * 4 + 3] = D.b + 16; }
+        for (let i = 0, nn = Math.min(D.it.length, [2, 4, 7][Q.v]); i < nn; i++) { const o = D.it[i]; BT[o.n].put(x + o.x, 0, z + o.z, o.ry, o.s, o.s, o.s, o.c); } continue; }
       if (!own && !edge) { // deep fog
         for (let i = 0; i < 3; i++) { const a = h1 * 6.28 + i * 2.1 + T * .03; puffs.put(x + Math.cos(a) * 2.6, -.9 + Math.sin(T * .4 + i + h1 * 9) * .3, z + Math.sin(a) * 2.6, 8 + i, .8, 0, -3.2); } continue; }
       const D = deco(q, r), kd = D.kd, lairOpen = edge && kd === 'lair', dim = own && RT.dim.has(k), an = ANIM.get(k), up = an == null ? 1 : clamp(an / .62, 0, 1);
       let y = own || lairOpen ? 0 : -1.55 + Math.sin(T * .7 + h1 * 6) * .06; if (own && an != null && kd !== 'lair') y = -1.55 + 1.55 * back(up);
       const grow = an == null ? 1 : 0, pop = i => grow || (an < .25 + i * .05 ? 0 : back(clamp((an - .25 - i * .05) / .4, 0, 1)));
       VIEW.list.push({ q, r, x, z, own, kd, dim, y, d: D });
-      let mask = 0, walls = 0; for (let i = 0; i < 6; i++) { const a = q + PC.DIR[i][0], b = r + PC.DIR[i][1], ok = RT.own.has(PC.key(a, b)); if (ok && own && D.amp[i]) mask |= 1 << i; if (own && !ok && !PC.walk(a, b)) walls |= 1 << i; }
+      let mask = 0, walls = 0; for (let i = 0; i < 6; i++) { const a = q + PC.DIR[i][0], b = r + PC.DIR[i][1], ok = RT.own.has(PC.key(a, b)); if (ok && own && D.amp[i]) mask |= 1 << i; if (own && !ok && !PC.walk(a, b) && !(WR && WR.cells.has(PC.key(a, b)))) walls |= 1 << i; }
       colT.copy(D.L.gc); if (lairOpen) colT.lerp(LAIRC, .8); else if (kd === 'food' && own) colT.lerp(colT.clone().setRGB(.55, .42, .12), .18);
       const id = BT.hex.put(x, y, z, 0, 1, 1, 1, colT); if (id >= 0) { const I = infoA.array; if (edge && !lairOpen) { mask = 64; for (let i = 0; i < 6; i++) { const e = PC.key(q + PC.DIR[i][0], r + PC.DIR[i][1]); if (!RT.own.has(e) && !RT.edge.has(e)) mask += 1 << i; } } I[id * 4] = mask; I[id * 4 + 1] = lairOpen ? 2 : dim ? .85 : an != null ? -Math.min(1, an / 1.6) : 0; I[id * 4 + 2] = D.nb; I[id * 4 + 3] = D.b + (D.pond ? 8 : 0); }
       /* harvestable things */
@@ -1026,6 +1137,18 @@ function lights(dt) {
   U.uLit.value.setRGB(1, 1, 1).lerp(colT.setRGB(1.05, .82, .68), d).lerp(colT.setRGB(.72, .78, 1.06), n); lamp.intensity = Math.max(n, d * .3) * 2.6;
 }
 const boltG = [];
+/* ---------- the big battle: ground colours, camps and two hosts ---------- */
+let WTEX = null; { const t = new THREE.DataTexture(new Uint8Array([128]), 1, 1, THREE.RedFormat); t.needsUpdate = true; U.uWarT.value = t; }
+function drawWar(dt, T) {
+  const W = PC.RT.war, h = PC.RT.h; if (!WTEX || WTEX.image.width !== W.gw || WTEX.image.height !== W.gh) { if (WTEX) WTEX.dispose(); WTEX = new THREE.DataTexture(new Uint8Array(W.gw * W.gh), W.gw, W.gh, THREE.RedFormat); WTEX.magFilter = WTEX.minFilter = THREE.LinearFilter; WTEX.unpackAlignment = 1; W.sh = 1; U.uWarT.value = WTEX; }
+  if (W.sh) { W.sh = 0; const d = WTEX.image.data; for (let i = 0; i < d.length; i++) d[i] = W.c[i] * 255; WTEX.needsUpdate = true; }
+  U.uWar.value.set(LX(W.x0), LZ(W.y0), W.gw * PC.WC, W.gh * PC.WC); U.uWarA.value = Math.min(1, U.uWarA.value + dt * 1.5);
+  for (const c of W.camps) { const x = LX(c.x), z = LZ(c.y), k = c.hurt > 0 ? 1 + Math.sin(T * 60) * .025 : 1; if (c.hurt > 0) c.hurt -= dt; const b = c.main ? (c.s > 0 ? BT.hold : BT.fort) : c.s > 0 ? BT.campA : BT.campB, s = (c.main ? (c.s > 0 ? 1.45 : 1.5) : 1.15) * k; b.put(x, 0, z, 0, s, s, s); glow(x, c.main ? 4 : 1.5, z, c.main ? 7 : 3.5, c.s > 0 ? 0x50a0ff : 0xd040ff, .35); }
+  if (h.down <= 0) RING.put(LX(h.x), 0, LZ(h.y), 18, 0x70d0ff, .32);
+  for (const m of W.un) { if (Q.v === 0 && m.id % 5 > 2) continue;   // a slow phone sees three in five; the rules still count them all
+    const f = m.act > 0 ? 7 + Math.min(3, Math.floor((.45 - m.act) / .45 * 4)) : m.mv ? 1 + Math.floor(T * 9 + m.id * 1.3) % 6 : 0, c = m.s > 0 ? (m.ty ? CR.bow : CR.sword) : m.ty ? CR.f1 : m.id % 5 ? CR.f0 : CR.f2; c.put(LX(m.x), 0, LZ(m.y), m.dx, m.dy, f, 1.28 * Math.min(1, m.born * 4 + .2), m.hurt > 0 ? .5 : 0, 0, m.s > 0 ? 1 : 2); }
+  for (const b of W.shots) { const x = LX(b.x), z = LZ(b.y); if (b.s < 0) glow(x, .95, z, 1.1, 0xe040ff, 1.3); else BT.arrow.put(x, .9, z, Math.atan2(b.dx || 0, b.dy || -1), 1.3, 1.3, 1.3); }
+}
 function drawActors(dt, T) {
   const RT = PC.RT, h = RT.h, S = PC.S;
   const hx = LX(h.x), hz = LZ(h.y); U.uHero.value.set(hx, 0, hz); V.fy = V.fy || 0;
@@ -1035,6 +1158,7 @@ function drawActors(dt, T) {
   a.mixer.update(dt); for (const m of a.mats) if (m.emissive && !m.userData.k) { m.emissive.setRGB(1, .3, .2); m.emissiveIntensity = h.hurt > 0 ? .3 : 0; }
   lamp.position.set(hx + .4, 2.6, hz + .5); glow(hx, .9, hz - .5, 3.6 + Math.sin(T * 7) * .1, 0xffa848, .05 + U.uNight.value * .5);
   if (h.down <= 0) RING.put(hx, 0, hz, 2, 0xffd24a, RT.foes.length ? .95 : .45);
+  if (RT.war) drawWar(dt, T);
   /* soldiers */
   for (const s of RT.sol) { const c = s.ty ? CR.bow : CR.sword, f = s.act > 0 ? 7 + Math.min(3, Math.floor((.45 - s.act) / .45 * 4)) : s.mv ? 1 + Math.floor(T * 10 + s.slot * 1.7) % 6 : 0; c.put(LX(s.x), 0, LZ(s.y), s.dx, s.dy, f, 1.06 * Math.min(1, s.born * 4), s.hurt > 0 ? .6 : 0); if (RT.foes.length) RING.put(LX(s.x), 0, LZ(s.y), 1.05, 0x3ab0ff, .7); }
   /* the horde */
@@ -1047,12 +1171,12 @@ function drawActors(dt, T) {
   for (let i = SPK.length - 1; i >= 0; i--) { const s = SPK[i]; s.a += dt; const u = s.a / s.life; if (u >= 1) { SPK.splice(i, 1); continue; } glow(s.x, s.y + s.up * u, s.z, s.s * (.6 + u * .6), s.col, (1 - u) * 1.5); }
   /* signposts around the tile the hero is on */
   const [hq, hr] = PC.hexAt(h.x, h.y); let n = 0; V.pads = [];
-  if (PC.has(hq, hr) && !RT.raid && !RT.lair && h.down <= 0 && V.playing) for (let i = 0; i < 6; i++) { const q = hq + PC.DIR[i][0], r = hr + PC.DIR[i][1]; if (PC.has(q, r) || PC.kindOf(q, r) === 'lair') continue; const k = PC.key(q, r), c = PC.tileCost(q, r), ok = PC.leftToPay(q, r), m = PADS[n++], x = LX(PC.cx(hq, hr)) + PC.NRM[i][0] * (PC.APO - 1.05), z = LZ(PC.cy(hq, hr)) + PC.NRM[i][1] * (PC.APO - 1.05), on = RT.pad && RT.pad.q === q && RT.pad.r === r; m.visible = true; m.position.set(x, .05, z); m.scale.setScalar(on ? 1.12 : 1); m.material.uniforms.p.value = S.paid[k] || 0; m.material.uniforms.ok.value = ok ? 1 : 0; m.material.uniforms.on.value = on ? 1 : 0; V.pads.push({ x, z, c, ok, on, q, r, kd: PC.kindOf(q, r) }); }
+  if (PC.has(hq, hr) && !RT.raid && !RT.lair && !RT.war && h.down <= 0 && V.playing) for (let i = 0; i < 6; i++) { const q = hq + PC.DIR[i][0], r = hr + PC.DIR[i][1]; if (PC.has(q, r) || PC.kindOf(q, r) === 'lair') continue; const k = PC.key(q, r), c = PC.tileCost(q, r), ok = PC.leftToPay(q, r), m = PADS[n++], x = LX(PC.cx(hq, hr)) + PC.NRM[i][0] * (PC.APO - 1.05), z = LZ(PC.cy(hq, hr)) + PC.NRM[i][1] * (PC.APO - 1.05), on = RT.pad && RT.pad.q === q && RT.pad.r === r; m.visible = true; m.position.set(x, .05, z); m.scale.setScalar(on ? 1.12 : 1); m.material.uniforms.p.value = S.paid[k] || 0; m.material.uniforms.ok.value = ok ? 1 : 0; m.material.uniforms.on.value = on ? 1 : 0; V.pads.push({ x, z, c, ok, on, q, r, kd: PC.kindOf(q, r) }); }
   for (; n < 6; n++) PADS[n].visible = false;
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _l = new THREE.Matrix4();
 function camStep(dt) {
-  const h = PC.RT.h, tx = LX(h.x), tz = LZ(h.y) + (V.lift = (V.lift || 0) + ((V.liftT || 0) - (V.lift || 0)) * Math.min(1, dt * 6)) * V.zoom; V.zoom += (V.zt - V.zoom) * Math.min(1, dt * 7); const k = Math.min(1, dt * 7); V.look.x += (tx - V.look.x) * k; V.look.z += (tz - V.look.z) * k; if (Math.hypot(tx - V.look.x, tz - V.look.z) > 25) V.look.set(tx, 0, tz);
+  const h = PC.RT.h, tx = LX(h.x), tz = LZ(h.y) - (PC.RT.war ? 3.5 : 0) + (V.lift = (V.lift || 0) + ((V.liftT || 0) - (V.lift || 0)) * Math.min(1, dt * 6)) * V.zoom; V.zoom += (V.zt - V.zoom) * Math.min(1, dt * 7); const k = Math.min(1, dt * 7); V.look.x += (tx - V.look.x) * k; V.look.z += (tz - V.look.z) * k; if (Math.hypot(tx - V.look.x, tz - V.look.z) > 25) V.look.set(tx, 0, tz);
   const d = V.dist * V.zoom * (1 + .55 * V.intro); camera.position.set(V.look.x, Math.sin(PITCH) * d, V.look.z + Math.cos(PITCH) * d + .4); camera.lookAt(V.look.x, 0, V.look.z + .4); camera.updateMatrixWorld(); camera.near = Math.max(1, d - 45); camera.far = d + 90; camera.updateProjectionMatrix();
   // shadow box follows in whole texels so edges do not crawl
   const s = Math.max(1, V.zoom * (1 + .55 * V.intro) * V.dist / 40), sc = sun.shadow.camera; if (Math.abs(sc.right - 17 * s) > .5) { sc.left = -17 * s; sc.right = 17 * s; sc.top = 23 * s; sc.bottom = -18 * s; sc.updateProjectionMatrix(); }
@@ -1068,7 +1192,7 @@ const project = (x, y, z) => { _v.set(x, y, z).project(camera); return [(_v.x + 
 
 /* ================= PIONEER UI =================
    Input, HUD, panels, the big map, sounds, saving and the main loop. */
-const KEY = 'mug-pioneer-v1', VERSION = 'v1.2', fmt = PC.fmt;
+const KEY = 'mug-pioneer-v1', VERSION = 'v1.3', fmt = PC.fmt;
 const RIC = { wood: '🪵', food: '🌾', stone: '🪨', gold: '🪙' }, KIC = { wood: '🌲', food: '🌾', stone: '⛰️', gold: '💰', lair: '💀', ruin: '🏛️', town: '🏰' };
 const optGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, optSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 let muted = optGet('mug-pioneer-mute', '0') === '1', wiping = false;
@@ -1100,7 +1224,7 @@ const tint = r => r >= 1.25 ? '#a8f07a' : r >= .9 ? '#ffd95a' : '#ff7a62';
 function overlay(dt, T) {
   const W = innerWidth, H = innerHeight; g2.setTransform(OD, 0, 0, OD, 0, 0); g2.clearRect(0, 0, W, H); if (!V.playing) return; const RT = PC.RT, S = PC.S, h = RT.h, zs = clamp(1 / V.zoom, .6, 1.25);
   /* what the fog hides next to us */
-  for (const t of VIEW.list) if (!t.own) { const p = project(t.x, t.kd === 'lair' ? 3.1 : .9, t.z); if (p[0] < -30 || p[0] > W + 30 || p[1] < 60 || p[1] > H) continue;
+  if (!RT.war) for (const t of VIEW.list) if (!t.own) { const p = project(t.x, t.kd === 'lair' ? 3.1 : .9, t.z); if (p[0] < -30 || p[0] > W + 30 || p[1] < 60 || p[1] > H) continue;
     if (t.kd === 'lair' && RT.lair && RT.lair.q === t.q && RT.lair.r === t.r) continue; if (t.kd === 'lair') { const r = PC.myPower() / PC.lairPower(t.q, t.r), b = PC.bossLair(t.q, t.r), s = 25 * zs; g2.drawImage(icon(b ? '👹' : '💀'), p[0] - s / 2, p[1] - s / 2, s, s); text(r >= 1.25 ? '이길 만해요' : r >= .9 ? '비슷해요' : '아직 위험', p[0], p[1] + s * .82, 11.5 * zs, tint(r)); }
     else if (V.zoom < 1.9) { const s = (t.kd === 'ruin' ? 30 : 23) * zs, by = Math.sin(T * 2 + t.x) * 2; g2.globalAlpha = .92; g2.fillStyle = 'rgba(28,34,58,.55)'; g2.beginPath(); g2.arc(p[0], p[1] + by, s * .72, 0, 7); g2.fill(); g2.drawImage(icon(KIC[t.kd]), p[0] - s / 2, p[1] - s / 2 + by, s, s); g2.globalAlpha = 1; } }
   /* price tags */
@@ -1113,14 +1237,18 @@ function overlay(dt, T) {
   for (const m of RT.foes) if (m.hp < m.max && m.ty !== 3) bar(LX(m.x), 1.9 * m.sz, LZ(m.y), 26, m.hp / m.max, '#ff5a4a');
   for (const s of RT.sol) if (s.hp < PC.solMax() * .98) bar(LX(s.x), 1.85, LZ(s.y), 22, s.hp / PC.solMax(), '#6ab8ff');
   if ((h.hp < PC.heroMax() * .99 || RT.foes.length) && h.down <= 0) bar(LX(h.x), 2.35, LZ(h.y), 46, h.hp / PC.heroMax(), h.hp < PC.heroMax() * .35 ? '#ff5a4a' : '#7ae06a');
+  if (RT.war) { for (const c of [RT.war.fort, RT.war.base]) { const f = c.hp / c.max, x = LX(c.x), z = LZ(c.y); bar(x, 6.6, z, 74, f, c.s > 0 ? '#5ab0ff' : '#ff5ac0'); const p = project(x, 6.6, z); text(c.s > 0 ? '우리 본진' : '안개 성', p[0], p[1] - 14, 14 * Math.max(.8, zs), c.s > 0 ? '#cfe6ff' : '#ffc8f0'); }
+    const F = RT.war.fort, p = project(LX(F.x), 2, LZ(F.y)); if (p[1] < 150) { const x = clamp(p[0], 34, W - 34), y = 150 + Math.sin(T * 5) * 3; g2.drawImage(icon('🏰'), x - 13, y - 13, 26, 26); text('▲', x, y - 20, 14, '#ff9ae0'); }
+    // where the enemy is pushing into our rows
+    for (const c of RT.war.camps) if (c.s > 0 && PC.warAt(c.x, c.y - 2) < .5) { const q = project(LX(c.x), 2.6, LZ(c.y)), x = clamp(q[0], 26, W - 26), y = clamp(q[1], 160, H - 120), s = 26 + Math.sin(T * 9) * 3; g2.drawImage(icon('⚠️'), x - s / 2, y - s / 2, s, s); } }
   /* our land in trouble: a ring that fills while a tile is trampled, and who holds the lost ones */
   for (const [k, e] of RT.tr) { if (e.v <= 0) continue; const [q, r] = PC.unkey(k), p = project(LX(PC.cx(q, r)), .5, LZ(PC.cy(q, r))), out = p[2] >= 1 || p[0] < 30 || p[0] > W - 30 || p[1] < 200 || p[1] > H - 130, x = clamp(p[0], 34, W - 34), y = clamp(p[1], 215, H - 145), R = out ? 16 : 23 * zs, b = 1 + Math.sin(T * 9) * .06;
     g2.beginPath(); g2.arc(x, y, R * b, 0, 7); g2.fillStyle = 'rgba(40,16,62,.8)'; g2.fill(); g2.lineWidth = 5; g2.strokeStyle = 'rgba(255,255,255,.22)'; g2.stroke(); g2.beginPath(); g2.arc(x, y, R * b, -1.571, -1.571 + 6.283 * Math.min(1, e.v)); g2.strokeStyle = e.v > .6 ? '#ff4a5a' : '#c070ff'; g2.stroke(); const s = R * 1.15; g2.drawImage(icon('⚠️'), x - s / 2, y - s / 2, s, s); if (!out) text('짓밟는 중', x, y + R + 11, 12.5 * zs, '#ffc0d0'); }
-  if (!RT.raid) for (const t of VIEW.list) if (t.dim && !(RT.lair && RT.lair.q === t.q && RT.lair.r === t.r)) { const k = PC.key(t.q, t.r), e = S.held[k]; if (!e) continue; const p = project(t.x, 2.6, t.z); if (p[0] < -30 || p[0] > W + 30 || p[1] < 60 || p[1] > H) continue; const r = PC.myPower() / PC.nestPower(k), s = 23 * zs; g2.drawImage(icon('💀'), p[0] - s / 2, p[1] - s / 2, s, s); text(`빼앗긴 땅 · 적 ${e[0]}`, p[0], p[1] + s * .85, 12 * zs, '#e0c0ff'); text(r >= 1.25 ? '이길 만해요' : r >= .9 ? '비슷해요' : '아직 위험', p[0], p[1] + s * .85 + 14 * zs, 11 * zs, tint(r)); }
+  if (!RT.raid && !RT.war) for (const t of VIEW.list) if (t.dim && !(RT.lair && RT.lair.q === t.q && RT.lair.r === t.r)) { const k = PC.key(t.q, t.r), e = S.held[k]; if (!e) continue; const p = project(t.x, 2.6, t.z); if (p[0] < -30 || p[0] > W + 30 || p[1] < 60 || p[1] > H) continue; const r = PC.myPower() / PC.nestPower(k), s = 23 * zs; g2.drawImage(icon('💀'), p[0] - s / 2, p[1] - s / 2, s, s); text(`빼앗긴 땅 · 적 ${e[0]}`, p[0], p[1] + s * .85, 12 * zs, '#e0c0ff'); text(r >= 1.25 ? '이길 만해요' : r >= .9 ? '비슷해요' : '아직 위험', p[0], p[1] + s * .85 + 14 * zs, 11 * zs, tint(r)); }
   /* foes outside the picture: a red arrow at the edge of the screen */
   { let n = 0; for (const m of RT.foes) { if (m.hp <= 0 || n > 5) continue; const p = project(LX(m.x), .8, LZ(m.y)); if (p[2] < 1 && p[0] > 6 && p[0] < W - 6 && p[1] > 60 && p[1] < H - 6) continue; const c = project(LX(h.x), .8, LZ(h.y)), a = p[2] < 1 ? Math.atan2(p[1] - c[1], p[0] - c[0]) : Math.atan2(m.y - h.y, m.x - h.x), x = clamp(c[0] + Math.cos(a) * W, 22, W - 22), y = clamp(c[1] + Math.sin(a) * W, 200, H - 130); n++; g2.save(); g2.translate(x, y); g2.rotate(a); g2.beginPath(); g2.moveTo(12, 0); g2.lineTo(-7, -9); g2.lineTo(-3, 0); g2.lineTo(-7, 9); g2.closePath(); g2.lineWidth = 3; g2.strokeStyle = 'rgba(30,6,10,.85)'; g2.stroke(); g2.fillStyle = m.ty === 1 ? '#ff7af0' : '#ff5a4a'; g2.fill(); g2.restore(); } }
   /* pointer to the goal */
-  const gl = PC.goal(); if (gl.to && RT.foes.length === 0) { const at = goalSpot(gl.to); if (at) { const dx = at[0] - LX(h.x), dz = at[1] - LZ(h.y), d = Math.hypot(dx, dz); if (d > 2.4) { const p = project(LX(h.x) + dx / d * 2.3, .2, LZ(h.y) + dz / d * 2.3), c = project(LX(h.x), .2, LZ(h.y)); g2.save(); g2.translate(p[0], p[1]); g2.rotate(Math.atan2(p[1] - c[1], p[0] - c[0])); const b = Math.sin(T * 6) * 3; g2.beginPath(); g2.moveTo(15 + b, 0); g2.lineTo(-5 + b, -10); g2.lineTo(0 + b, 0); g2.lineTo(-5 + b, 10); g2.closePath(); g2.fillStyle = '#ffd95a'; g2.strokeStyle = 'rgba(50,26,6,.9)'; g2.lineWidth = 3; g2.stroke(); g2.fill(); g2.restore(); } } }
+  const gl = PC.goal(); if (gl.to && RT.foes.length === 0 && !RT.war) { const at = goalSpot(gl.to); if (at) { const dx = at[0] - LX(h.x), dz = at[1] - LZ(h.y), d = Math.hypot(dx, dz); if (d > 2.4) { const p = project(LX(h.x) + dx / d * 2.3, .2, LZ(h.y) + dz / d * 2.3), c = project(LX(h.x), .2, LZ(h.y)); g2.save(); g2.translate(p[0], p[1]); g2.rotate(Math.atan2(p[1] - c[1], p[0] - c[0])); const b = Math.sin(T * 6) * 3; g2.beginPath(); g2.moveTo(15 + b, 0); g2.lineTo(-5 + b, -10); g2.lineTo(0 + b, 0); g2.lineTo(-5 + b, 10); g2.closePath(); g2.fillStyle = '#ffd95a'; g2.strokeStyle = 'rgba(50,26,6,.9)'; g2.lineWidth = 3; g2.stroke(); g2.fill(); g2.restore(); } } }
   for (let i = FL.length - 1; i >= 0; i--) { const f = FL[i]; f.a += dt; if (f.a > (f.life || .85)) { FL.splice(i, 1); continue; } const p = project(f.x, f.y + f.a * 1.5, f.z); { const L = f.life || .85; g2.globalAlpha = f.a > L * .6 ? (L - f.a) / (L * .4) : 1; } text(f.t, p[0], p[1], f.s * zs * (f.a < .1 ? .7 + f.a * 5 : 1.2 - Math.min(.2, f.a)), f.c); } g2.globalAlpha = 1;
   for (let i = PK.length - 1; i >= 0; i--) { const f = PK[i]; f.a += dt * 1.7; if (f.a >= 1) { PK.splice(i, 1); const e = $('r-' + f.k); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); continue; } if (f.a < 0) continue; const u = f.a, e = u * u, r = RPOS[f.k] || [60, 20], b = Math.sin(Math.min(1, u * 1.6) * Math.PI); const s = 23 - 6 * u; g2.drawImage(icon(RIC[f.k]), f.x + (r[0] - f.x) * e + f.dx * b - s / 2, f.y + (r[1] - f.y) * e + f.dy * b - s / 2, s, s); }
 }
@@ -1158,6 +1286,12 @@ function events() {
       case 'ruin': if (!PC.S.auto) setTimeout(blessModal, 900); break;
       case 'bless': toast(`${PC.BLESS[e.k].ic} ${PC.BLESS[e.k].n}을 받았어요`); sfx('bless'); break;
       case 'crew': if (!near) V.crewN = (V.crewN || 0) + 1; break;
+      case 'war': closeSheet(); closeMap(); U.uWarA.value = 0; V.wz = V.zt; V.zt = innerHeight > innerWidth ? 1.75 : 1.5; V.look.set(LX(RT.h.x), 0, LZ(RT.h.y)); banner(e.name, '전선을 밀어 올려 안개 성을 무너뜨리세요', 'night'); sfx('raid'); break;
+      case 'wdie': if (Math.random() < (Q.v ? .6 : .25)) VX.burst(x, z, .7, 4, { color: e.s > 0 ? [0x8ab8ff, 0xffffff] : [0x9a50e0, 0xd8a8ff], speed: 2.8, life: .4, size: .28 }); sfx('hit', 110); break;
+      case 'fort': VX.burst(x + (Math.random() - .5) * 4, z + 1.5, 1.5, 4, { color: [0xc8cad0, 0x6a5c84], speed: 3, life: .5, size: .26 }); sfx('wall', 220); break;
+      case 'camp': VX.shockwave(x, z, 5, e.s > 0 ? 0x60b0ff : 0xc050ff, .6); VX.pillar(x, z, e.s > 0 ? 0x80c0ff : 0xc060ff, 6); floater(x, 2.6, z, e.s > 0 ? '막사를 빼앗았어요!' : '막사를 빼앗겼어요', e.s > 0 ? '#bfe0ff' : '#ffb0e8', 17); sfx(e.s > 0 ? 'claim' : 'lose', 300); break;
+      case 'warEnd': V.zt = V.wz || 1; hudT = 0; if (e.how === 'win') { for (const g of e.got) ANIM.set(PC.key(...g), .62 + Math.random() * .5); VX.shake(.9); VX.flash('rgba(190,220,255,.45)', .5); } sfx(e.how === 'win' ? 'rank' : e.how === 'time' ? 'win' : 'lose'); V.mm = 0;
+        banner({ win: '안개 성이 무너졌어요!', time: '싸움이 끝났어요', lose: '본진이 밀렸어요', flee: '병사들을 물렸어요' }[e.how], e.n ? `땅 ${e.n}칸을 얻었어요` : '우리 땅은 그대로예요', e.how === 'win' || e.how === 'time' ? 'rank' : 'bad'); if (e.how !== 'flee') setTimeout(() => warModal(e), 1700); saveNow(); break;
       case 'down': sfx('lose'); VX.shake(.5); break;
       case 'up': VX.pillar(LX(RT.h.x), LZ(RT.h.y), 0xffe0a0, 5); break;
       case 'warp': V.look.set(LX(RT.h.x), 0, LZ(RT.h.y)); V.reg = PC.regionName(...PC.hexAt(RT.h.x, RT.h.y)); VX.pillar(LX(RT.h.x), LZ(RT.h.y), 0xffe0a0, 6); sfx('bless'); break;
@@ -1179,6 +1313,9 @@ function hud(dt) {
   const boss = RT.foes.find(m => m.ty === 3), left = R ? R.n + (R.boss ? 1 : 0) - R.spawned + RT.foes.length : RT.lair ? RT.foes.length : 0;
   $('clock').className = 'box ' + (R || RT.lair ? 'war' : S.clock > PC.TU.day - 22 ? 'soon' : ''); tx('ckT', R ? `🌙 ${R.no}번째 밤 · 남은 적 ${left}` : RT.lair ? `💀 ${RT.lair.nest ? '빼앗긴 땅' : '소굴'} · 남은 적 ${left}` : S.n < 4 ? '☀️ 평화로워요' : `${S.clock > PC.TU.day - 22 ? '🌆 곧 밤이 와요' : '☀️ 밤까지'} ${mmss(PC.TU.day - S.clock)}${RT.dim.size ? ` · 뺏긴 땅 ${RT.dim.size}` : ''}`);
   $('ckB').style.width = (boss ? boss.hp / boss.max : R ? left / (R.n + (R.boss ? 1 : 0)) : RT.lair ? left / (RT.lair.i.n + 1) : clamp(S.clock / PC.TU.day, 0, 1)) * 100 + '%';
+  const w = RT.war; $('hud').classList.toggle('war', !!w); $('war').hidden = $('wOff').hidden = !w;
+  if (w) { const left = PC.WAR_T - w.t; tx('wN', w.name); tx('wT', mmss(left)); const p = Math.round(w.pct * 100); $('wF').style.width = p + '%'; tx('wA', `우리 ${p}%`); tx('wB', `안개 ${100 - p}%`); tx('wU', `🛡️ ${w.cnt[0]}명 · 쓰러뜨린 적 ${w.kills[0]}`); tx('wE', `💀 ${w.cnt[1]}명`); }
+  else { const b = $('bWar'), n = S.war.next > 0; b.hidden = S.n < PC.WAR_N; b.classList.toggle('wait', n); b.classList.toggle('new', !n && !S.war.n); tx('bwT', n ? mmss(S.war.next) : S.war.win ? `${S.war.win}번 승리` : '쳐들어가기'); }
   const g = PC.goal(); tx('goT', `${g.ic} ${g.n}`); tx('goN', `${fmt(Math.min(g.cur(), g.max()))}/${fmt(g.max())}`); $('goB').style.width = clamp(g.cur() / g.max(), 0, 1) * 100 + '%';
   let any = 0; for (const t in PC.TECH) if (!(PC.TECH[t].need > S.n) && PC.canPay(PC.cost(t))) any++; const d = $('dot'); d.hidden = !any; d.textContent = any;
   $('bAuto').classList.toggle('on', S.auto); $('bBless').hidden = !(S.wait > 0) || S.auto; tx('bwN', S.wait || 0);
@@ -1207,8 +1344,13 @@ function sheetTick() { if (sheet === 'more' || !sheet) return; const S = PC.S; $
   if ($('pwA')) { const p = PC.raidPlan(), a = PC.myPower(), b = PC.powOf(p.f, p.n, p.boss); $('pwA').textContent = fmt(a); $('pwB').textContent = fmt(b); $('pwA').style.color = tint(a / b); } }
 /* ---------- windows ---------- */
 function modal(h) { $('modal').innerHTML = `<div class="card">${h}</div>`; $('modal').hidden = false; } const closeModal = () => { $('modal').hidden = true; };
-function blessModal() { const S = PC.S; if (!(S.wait > 0) || !V.playing || S.auto || !$('modal').hidden || PC.RT.raid) return; const o = PC.blessOpts(); modal(`<h2>옛 유적의 축복</h2><p>하나를 고르세요. 계속 쌓여요.</p><div class="bs">${o.map(k => { const b = PC.BLESS[k], n = S.bless[k] || 0; return `<button data-bless="${k}"><span>${b.ic}</span><b>${b.n}</b><small>${b.d}</small><i>+${Math.round((PC.blAt(k, n) - 1) * 100)}% → <u>+${Math.round((PC.blAt(k, n + 1) - 1) * 100)}%</u></i></button>`; }).join('')}</div>`); sfx('bless'); }
+function blessModal() { const S = PC.S; if (!(S.wait > 0) || !V.playing || S.auto || !$('modal').hidden || PC.RT.raid || PC.RT.war) return; const o = PC.blessOpts(); modal(`<h2>옛 유적의 축복</h2><p>하나를 고르세요. 계속 쌓여요.</p><div class="bs">${o.map(k => { const b = PC.BLESS[k], n = S.bless[k] || 0; return `<button data-bless="${k}"><span>${b.ic}</span><b>${b.n}</b><small>${b.d}</small><i>+${Math.round((PC.blAt(k, n) - 1) * 100)}% → <u>+${Math.round((PC.blAt(k, n + 1) - 1) * 100)}%</u></i></button>`; }).join('')}</div>`); sfx('bless'); }
 function awayModal(a) { const H = Math.floor(a.sec / 3600), M = Math.floor(a.sec % 3600 / 60); modal(`<h2>다녀오셨어요?</h2><p>${H ? H + '시간 ' : ''}${M}분 동안 주민들이 일했어요.</p><div class="aw">${PC.RES.map(k => `<div>${RIC[k]}<b>+${fmt(a.made[k])}</b></div>`).join('')}</div>${a.tiles ? `<p class="big">🧭 탐험대가 땅을 <b>${a.tiles}칸</b> 넓혔어요!</p>` : ''}${a.nights ? `<p class="big">🌙 밤이 <b>${a.nights}번</b> 왔고 ${a.lost ? `<b>${a.held}번</b> 막아냈어요.<br>땅 <b>${a.lost}칸</b>을 빼앗겼어요. 가서 적을 물리치면 되찾아요.` : '모두 막아냈어요!'}</p>` : ''}<button class="go" data-a="close">좋아요</button>`); }
+/* ---------- the big battle: before and after ---------- */
+function warAsk() { const S = PC.S, RT = PC.RT; if (RT.raid) return toast('밤이 지나면 쳐들어갈 수 있어요', 1); if (RT.lair) return toast('소굴 싸움이 끝난 뒤에 쳐들어가요', 1); if (S.war.next > 0) return toast(`병사들이 쉬고 있어요. ${mmss(S.war.next)} 뒤에 갈 수 있어요`, 1); if (RT.h.down > 0) return;
+  const r = PC.myPower() / PC.lordPower(), c = PC.warCost().food, ok = S.res.food >= c; closeSheet(); sfx('raid');
+  modal(`<h2>${PC.lordName()}</h2><p>북쪽 안개 땅에 성을 짓고 있어요.<br>성을 무너뜨리면 그 땅을 통째로 얻어요.</p><div class="wt"><div>우리 힘<b>${fmt(PC.myPower())}</b></div><div>군주의 힘<b>${fmt(PC.lordPower())}</b></div></div><p class="big" style="color:${r >= 1.25 ? '#2f8a2a' : r >= .85 ? '#b0701a' : '#c0402a'}">${r >= 1.25 ? '이길 만해요' : r >= .85 ? '비슷해요. 영웅이 도와야 이겨요' : '아직 위험해요'}</p><p>영웅 곁의 병사는 더 세져요. 밀리는 곳으로 달려가세요.<br>져도 우리 땅은 빼앗기지 않아요.</p><button class="go" data-a="warGo" ${ok ? '' : 'disabled'}>출정 🌾${fmt(c)}</button><button class="sub" data-a="close">${ok ? '나중에' : '식량이 모자라요 · 닫기'}</button>`); }
+function warModal(e) { if (PC.RT.war || !$('modal').hidden) return; modal(`<h2>${{ win: '승리!', time: '무승부', lose: '패배' }[e.how]}</h2><p>${{ win: `${e.name}의 땅이 우리 땅이 됐어요.`, time: '시간이 다 됐어요. 우리가 차지한 칸만 얻었어요.', lose: '이번에는 졌지만 우리 땅은 그대로예요. 강화하고 다시 도전해요.' }[e.how]}</p><div class="wt"><div>얻은 땅<b>${e.n}칸</b></div><div>쓰러뜨린 적<b>${fmt(e.kills)}</b></div></div>${e.g ? `<p class="big">${goods(e.g)}</p>` : ''}<button class="go" data-a="close">좋아요</button>`); }
 /* ---------- big map ---------- */
 const MP = { on: false, x: 0, y: 0, s: 6, sel: null };
 function openMap() { const h = PC.RT.h; MP.on = true; MP.sel = null; $('map').hidden = false; MP.x = h.x; MP.y = h.y; const fit = Math.min(innerWidth, innerHeight) / ((PC.S.depth + 2) * 17.5); MP.s = clamp(fit, .35, 7); if (MP.s < 1.4) { MP.x = MP.y = 0; } closeSheet(); drawMap(); } function closeMap() { MP.on = false; $('map').hidden = true; }
@@ -1231,12 +1373,12 @@ addEventListener('pointermove', e => { if (!PT.has(e.pointerId)) return; PT.set(
 const pup = e => { if (!PT.delete(e.pointerId)) return; pinch = 0; if (JS.id === e.pointerId || !PT.size) { JS.id = null; joyShow(false); if (PC.RT) PC.RT.joy.x = PC.RT.joy.y = 0; } }; addEventListener('pointerup', pup); addEventListener('pointercancel', pup);
 vw.addEventListener('wheel', e => { V.zt = clamp(V.zt * (e.deltaY > 0 ? 1.12 : .89), .7, 2.6); }, { passive: true });
 const keyJoy = () => { const x = (KD.d || KD.arrowright ? 1 : 0) - (KD.a || KD.arrowleft ? 1 : 0), y = (KD.s || KD.arrowdown ? 1 : 0) - (KD.w || KD.arrowup ? 1 : 0), l = Math.hypot(x, y) || 1; if (PC.RT) { PC.RT.joy.x = x / l; PC.RT.joy.y = y / l; } };
-addEventListener('keydown', e => { if (!V.playing || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'escape') { closeMap(); closeSheet(); return; } if (k === 'm') return MP.on ? closeMap() : openMap(); if (k === 'e') return sheet ? closeSheet() : openSheet(); KD[k] = 1; keyJoy(); }); addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (KD[k]) { KD[k] = 0; keyJoy(); } });
+addEventListener('keydown', e => { if (!V.playing || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'escape') { closeMap(); closeSheet(); return; } if (k === 'm' && !PC.RT.war) return MP.on ? closeMap() : openMap(); if (k === 'e' && !PC.RT.war) return sheet ? closeSheet() : openSheet(); KD[k] = 1; keyJoy(); }); addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (KD[k]) { KD[k] = 0; keyJoy(); } });
 { const m = $('mapC'), P = new Map(); let mv = 0, pd = 0; m.addEventListener('pointerdown', e => { P.set(e.pointerId, [e.clientX, e.clientY]); mv = 0; pd = 0; m.setPointerCapture(e.pointerId); });
   m.addEventListener('pointermove', e => { const o = P.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; P.set(e.pointerId, [e.clientX, e.clientY]); mv += Math.abs(dx) + Math.abs(dy); if (P.size === 1) { MP.x -= dx / MP.s; MP.y -= dy / MP.s; } else { const a = [...P.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (pd) MP.s = clamp(MP.s * d / pd, .12, 10); pd = d; } drawMap(); });
   const up = e => { if (!P.delete(e.pointerId)) return; pd = 0; if (mv < 9 && !P.size) { const [q, r] = PC.hexAt((e.clientX - innerWidth / 2) / MP.s + MP.x, (e.clientY - innerHeight / 2) / MP.s + MP.y); if (PC.has(q, r)) MP.sel = [q, r]; else { const v = PC.RT.edge.has(PC.key(q, r)) && PC.DIR.find(v => PC.has(q + v[0], r + v[1])); MP.sel = v ? [q + v[0], r + v[1]] : null; } drawMap(); } }; m.addEventListener('pointerup', up); m.addEventListener('pointercancel', up);
   m.addEventListener('wheel', e => { e.preventDefault(); MP.s = clamp(MP.s * (e.deltaY > 0 ? .86 : 1.16), .12, 10); drawMap(); }, { passive: false }); }
-const go2 = (q, r) => { if (PC.RT.raid) return toast('밤이 지나면 옮겨 갈 수 있어요', 1); if (PC.warp(q, r)) closeMap(); else toast('잠시 뒤에 다시 눌러 주세요', 1); };
+const go2 = (q, r) => { if (PC.RT.war) return; if (PC.RT.raid) return toast('밤이 지나면 옮겨 갈 수 있어요', 1); if (PC.warp(q, r)) closeMap(); else toast('잠시 뒤에 다시 눌러 주세요', 1); };
 document.addEventListener('click', e => { const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset, S = PC.S; audio();
   if (d.buy) { const n = PC.buy(d.buy, bulk); if (!n) { sfx('no'); const T = PC.TECH[d.buy]; toast(T.need > S.n ? `땅을 ${T.need}칸까지 넓히면 열려요` : '자원이 모자라요', 1); } sheetTick(); hudT = 0; }
   else if (d.tab) { sheet = d.tab; drawSheet(); } else if (d.n) { bulk = +d.n; optSet('mug-pioneer-bulk', bulk); drawSheet(); }
@@ -1244,6 +1386,7 @@ document.addEventListener('click', e => { const t = e.target.closest('button,a')
   else switch (d.a || t.id) {
     case 'bUp': sheet ? closeSheet() : openSheet(); break; case 'bMap': case 'miniB': openMap(); break; case 'mapX': closeMap(); break; case 'mapGo': go2(...MP.sel); break; case 'mapHome': MP.x = MP.y = 0; drawMap(); break; case 'mapMe': MP.x = PC.RT.h.x; MP.y = PC.RT.h.y; MP.s = Math.max(MP.s, 3.5); drawMap(); break;
     case 'bAuto': S.auto = !S.auto; toast(S.auto ? '자동 개척을 켰어요. 직접 움직이면 바로 조종할 수 있어요' : '자동 개척을 껐어요'); hudT = 0; break; case 'bBless': closeSheet(); blessModal(); break; case 'awayB': go2(0, 0); break; case 'shX': closeSheet(); break; case 'close': closeModal(); setTimeout(blessModal, 400); break;
+    case 'bWar': warAsk(); break; case 'warGo': closeModal(); if (!PC.startWar()) toast('지금은 쳐들어갈 수 없어요', 1); hudT = 0; break; case 'wOff': modal('<h2>물러날까요?</h2><p>싸움을 멈추고 돌아가요. 얻는 땅은 없어요.</p><button class="go bad" data-a="wFlee">물러나기</button><button class="sub" data-a="close">계속 싸우기</button>'); break; case 'wFlee': closeModal(); PC.endWar('flee'); break;
     case 'mute': muted = !muted; optSet('mug-pioneer-mute', muted ? '1' : '0'); drawSheet(); break; case 'fx': optSet('mug-fx', FX ? 'off' : 'on'); saveNow(); location.reload(); break;
     case 'q': { V.qs = { auto: '2', 2: '1', 1: '0', 0: 'auto' }[V.qs]; optSet('mug-pioneer-q', V.qs); setQ(V.qs === 'auto' ? (MOBILE ? 1 : 2) : +V.qs); V.dpr0 = 0; slowW = 0; resize(); drawSheet(); break; }
     case 'export': { const c = 'MGP1:' + btoa(unescape(encodeURIComponent(PC.save()))); (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(() => toast('저장 코드를 복사했어요')).catch(() => modal(`<h2>저장 코드</h2><textarea readonly>${c}</textarea><button class="go" data-a="close">닫기</button>`)); break; }
